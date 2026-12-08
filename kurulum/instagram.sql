@@ -18,6 +18,8 @@ create table if not exists public.ig_accounts (
   env_sig     text not null default '',         -- Secrets'taki anahtar değişince yenisine geçmek için
   created_at  timestamptz not null default now()
 );
+alter table public.ig_accounts add column if not exists mode      text not null default 'ig';  -- ig | fb (Unified login)
+alter table public.ig_accounts add column if not exists alert_day date;
 
 -- Her müşteriyle konuşma
 create table if not exists public.ig_threads (
@@ -173,15 +175,28 @@ returns jsonb language sql stable security definer set search_path = public as $
   select to_jsonb(a) from public.ig_accounts a order by a.created_at limit 1
 $$;
 
-create or replace function public._ig_account_set(p_ig text, p_fid uuid, p_slug text, p_username text, p_token text, p_env_sig text, p_refreshed boolean)
+drop function if exists public._ig_account_set(text, uuid, text, text, text, text, boolean);
+create or replace function public._ig_account_set(p_ig text, p_fid uuid, p_slug text, p_username text, p_token text, p_env_sig text, p_refreshed boolean, p_mode text default 'ig')
 returns void language sql security definer set search_path = public as $$
-  insert into public.ig_accounts (ig_id, facility_id, slug, username, token, env_sig, token_at)
-  values (p_ig, p_fid, coalesce(p_slug, ''), coalesce(p_username, ''), p_token, coalesce(p_env_sig, ''), case when p_refreshed then now() end)
+  insert into public.ig_accounts (ig_id, facility_id, slug, username, token, env_sig, token_at, mode)
+  values (p_ig, p_fid, coalesce(p_slug, ''), coalesce(p_username, ''), p_token, coalesce(p_env_sig, ''), case when p_refreshed then now() end,
+          case when p_mode = 'fb' then 'fb' else 'ig' end)
   on conflict (ig_id) do update set facility_id = excluded.facility_id, slug = excluded.slug,
     username = case when excluded.username <> '' then excluded.username else ig_accounts.username end,
-    token = excluded.token, env_sig = excluded.env_sig,
+    token = excluded.token, env_sig = excluded.env_sig, mode = excluded.mode,
     token_at = case when p_refreshed then now() else ig_accounts.token_at end
 $$;
+
+-- Bağlantı koptuysa işletme sahibine günde bir kez bildirim
+create or replace function public._ig_alert(p_ig text, p_body text)
+returns void language plpgsql security definer set search_path = public as $$
+declare a public.ig_accounts; v_today date := (now() at time zone 'Europe/Istanbul')::date;
+begin
+  update public.ig_accounts set alert_day = v_today where ig_id = p_ig and alert_day is distinct from v_today returning * into a;
+  if a.ig_id is null then return; end if;
+  insert into public.push_outbox (facility_id, title, body) values (a.facility_id, 'Instagram asistanı', left(coalesce(p_body, ''), 300));
+  perform public._push_kick();
+end $$;
 
 -- 90 günden eski mesajlar silinir (kişisel veriyi gereğinden uzun tutmamak için)
 create or replace function public._ig_cleanup()
@@ -200,7 +215,7 @@ begin
   foreach fn in array array['_ig_cfg(uuid)', '_ig_incoming(text,text,uuid,text,text)', '_ig_set_username(text,text,text)',
     '_ig_claim(text,text,bigint,int)', '_ig_sent(text,text,text,text)', '_ig_release(text,text)', '_ig_mine(text)',
     '_ig_human(text,text,uuid,text,text,int)', '_ig_handoff(text,text,int,text)', '_ig_lead(text,text,text)',
-    '_ig_account(text)', '_ig_account_any()', '_ig_account_set(text,uuid,text,text,text,text,boolean)', '_ig_cleanup()']
+    '_ig_account(text)', '_ig_account_any()', '_ig_account_set(text,uuid,text,text,text,text,boolean,text)', '_ig_alert(text,text)', '_ig_cleanup()']
   loop
     execute format('revoke execute on function public.%s from public, anon, authenticated', fn);
     execute format('grant execute on function public.%s to service_role', fn);

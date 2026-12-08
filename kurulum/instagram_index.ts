@@ -129,7 +129,7 @@ class Pricing {
 //  - İşletme sahibi Instagram'dan elle cevap yazarsa bot o konuşmada bir süre susar
 //  - bakim: günlük; Instagram erişim anahtarını yeniler, eski mesajları siler
 //  Gizli bilgiler (Supabase → Edge Functions → Secrets):
-//    IG_APP_SECRET      Meta uygulamasının "Instagram app secret"ı (imza doğrulama)
+//    IG_APP_SECRET      Meta uygulamasının gizli anahtarı (Unified login: App settings → Basic → App secret)
 //    IG_VERIFY_TOKEN    webhook kurulumunda iki yere de yazılan herhangi bir uzun kelime
 //    IG_ACCESS_TOKEN    Meta panelinde hesap için üretilen erişim anahtarı (sonra sunucu kendisi yeniler)
 //    IG_SLUG            tesisin rezervasyon sayfası kısa adı (ör. labella)
@@ -146,7 +146,11 @@ const ENV_TOKEN = env("IG_ACCESS_TOKEN");
 const SLUG = env("IG_SLUG", "labella").toLowerCase();
 const AI_KEY = env("ANTHROPIC_API_KEY");
 const AI_MODEL = env("AI_MODEL", "claude-sonnet-5-5");
-const GRAPH = env("IG_GRAPH", "https://graph.instagram.com") + "/" + env("IG_API_VERSION", "v23.0");
+// İki tür anahtar desteklenir: "ig" = Instagram girişi (graph.instagram.com, 60 günlük, yenilenir),
+// "fb" = Meta'nın yeni uygulamalardaki "Unified login" sistem kullanıcısı anahtarı (graph.facebook.com, süresiz)
+const VER = env("IG_API_VERSION", "v25.0");
+const HOST = { ig: env("IG_GRAPH_IG", "https://graph.instagram.com"), fb: env("IG_GRAPH_FB", "https://graph.facebook.com") };
+const IG_ACCOUNT_ID = env("IG_ACCOUNT_ID");
 const AI_URL = env("AI_URL", "https://api.anthropic.com/v1/messages");
 const PAGE = "https://onurgoksun.github.io/bungalov-guncelleme/rezervasyon/";
 const WAIT_MS = Number(env("IG_WAIT_MS", "3500"));      // müşteri art arda yazıyorsa hepsini birlikte cevaplamak için
@@ -195,10 +199,11 @@ async function sha16(s: string) {
 }
 
 // ---------------------------------------------------------------- hesap ve erişim anahtarı
-type Account = { ig_id: string; facility_id: string; slug: string; username: string; token: string; token_at: string | null; env_sig: string };
+type Mode = "ig" | "fb";
+type Account = { ig_id: string; facility_id: string; slug: string; username: string; token: string; token_at: string | null; env_sig: string; mode: Mode };
 
-async function graph(path: string, token: string, init: RequestInit = {}) {
-  const r = await fetch(GRAPH + path, {
+async function graph(path: string, token: string, init: RequestInit = {}, mode: Mode = "ig") {
+  const r = await fetch(HOST[mode] + "/" + VER + path, {
     ...init, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", ...(init.headers ?? {}) },
     signal: AbortSignal.timeout(15000),
   });
@@ -206,21 +211,34 @@ async function graph(path: string, token: string, init: RequestInit = {}) {
   if (!r.ok || j.error) throw new Error("Instagram: " + (j.error?.message ?? "HTTP " + r.status));
   return j;
 }
+const msgPath = (a: Account) => a.mode === "fb" ? `/${a.ig_id}/messages` : "/me/messages";
+
+// Anahtarın türünü ve bağlı Instagram hesabını bulur
+async function identify(token: string): Promise<{ mode: Mode; igId: string; username: string } | null> {
+  try {
+    const me = await graph("/me?fields=user_id,username", token, {}, "ig");
+    if (me.user_id) return { mode: "ig", igId: String(me.user_id), username: String(me.username ?? "") };
+  } catch (_) { /* Instagram girişi anahtarı değil */ }
+  const j = await graph("/me/assigned_instagram_accounts?fields=id,username", token, {}, "fb");
+  const list: any[] = j.data ?? [];
+  const pick = list.find((x) => IG_ACCOUNT_ID && String(x.id) === IG_ACCOUNT_ID) ?? list[0];
+  return pick ? { mode: "fb", igId: String(pick.id), username: String(pick.username ?? "") } : null;
+}
 
 // Secrets'taki anahtarla hesabı kaydeder (ilk kurulum ya da anahtar değiştiğinde) ve mesaj bildirimlerine abone olur
 async function registerFromEnv(): Promise<Account | null> {
   if (!ENV_TOKEN) return null;
-  const me = await graph("/me?fields=user_id,username", ENV_TOKEN);
-  const igId = String(me.user_id ?? me.id ?? "");
-  if (!igId) return null;
+  const who = await identify(ENV_TOKEN);
+  if (!who) return null;
   const fac = await rpc<any>("_pay_data", { p_slug: SLUG });
   if (!fac?.fid) throw new Error(`"${SLUG}" adlı tesis bulunamadı (IG_SLUG)`);
   await rpc("_ig_account_set", {
-    p_ig: igId, p_fid: fac.fid, p_slug: SLUG, p_username: String(me.username ?? ""), p_token: ENV_TOKEN,
-    p_env_sig: await sha16(ENV_TOKEN), p_refreshed: false,
+    p_ig: who.igId, p_fid: fac.fid, p_slug: SLUG, p_username: who.username, p_token: ENV_TOKEN,
+    p_env_sig: await sha16(ENV_TOKEN), p_refreshed: false, p_mode: who.mode,
   });
-  await graph("/me/subscribed_apps?subscribed_fields=messages", ENV_TOKEN, { method: "POST" }).catch((e) => log("abonelik:", e.message));
-  return await rpc<Account>("_ig_account", { p_ig: igId });
+  const sub = who.mode === "fb" ? `/${who.igId}/subscribed_apps?subscribed_fields=messages` : "/me/subscribed_apps?subscribed_fields=messages";
+  await graph(sub, ENV_TOKEN, { method: "POST" }, who.mode).catch((e) => log("abonelik:", e.message));
+  return await rpc<Account>("_ig_account", { p_ig: who.igId });
 }
 
 async function account(igId: string): Promise<Account | null> {
@@ -235,36 +253,50 @@ async function account(igId: string): Promise<Account | null> {
 
 async function maintenance() {
   let a = await rpc<Account | null>("_ig_account_any", {});
-  if (!a || (ENV_TOKEN && a.env_sig !== (await sha16(ENV_TOKEN)))) a = await registerFromEnv();
+  let err = "";
+  try {
+    if (!a || (ENV_TOKEN && a.env_sig !== (await sha16(ENV_TOKEN)))) a = await registerFromEnv();
+  } catch (e) { err = e instanceof Error ? e.message : String(e); }
   let refreshed = false;
-  if (a?.token) {
+  if (a?.token && a.mode !== "fb") {
+    // Instagram girişi anahtarı 60 gün geçerli: birkaç günde bir yenilenir (sistem kullanıcısı anahtarının süresi dolmaz)
     const age = a.token_at ? Date.now() - Date.parse(a.token_at) : Infinity;
     if (age > 5 * 86400_000) {
-      const r = await fetch(env("IG_GRAPH", "https://graph.instagram.com") + "/refresh_access_token?grant_type=ig_refresh_token&access_token=" +
+      const r = await fetch(HOST.ig + "/refresh_access_token?grant_type=ig_refresh_token&access_token=" +
         encodeURIComponent(a.token), { signal: AbortSignal.timeout(15000) });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.access_token) {
         await rpc("_ig_account_set", { p_ig: a.ig_id, p_fid: a.facility_id, p_slug: a.slug, p_username: a.username,
-          p_token: j.access_token, p_env_sig: a.env_sig, p_refreshed: true });
+          p_token: j.access_token, p_env_sig: a.env_sig, p_refreshed: true, p_mode: a.mode });
+        a.token = j.access_token;
         refreshed = true;
       } else log("anahtar yenilenemedi:", j.error?.message ?? r.status);
     }
   }
+  // Bağlantı sağlam mı? Değilse işletme sahibine günde bir kez bildirim
+  if (a?.token) {
+    try {
+      await graph(a.mode === "fb" ? `/${a.ig_id}?fields=username` : "/me?fields=user_id", a.token, {}, a.mode);
+    } catch (e) {
+      err = e instanceof Error ? e.message : String(e);
+      await rpc("_ig_alert", { p_ig: a.ig_id, p_body: "Instagram asistanı mesajlara cevap veremiyor: Instagram bağlantısı yenilenmeli." }).catch(() => {});
+    }
+  }
   const silinen = await rpc<number>("_ig_cleanup", {});
-  return { hesap: a ? a.username || a.ig_id : null, yenilendi: refreshed, silinen };
+  return { hesap: a ? a.username || a.ig_id : null, tur: a?.mode ?? null, yenilendi: refreshed, saglam: !err, hata: err || undefined, silinen };
 }
 
 // ---------------------------------------------------------------- Instagram'a mesaj
 async function sendText(a: Account, userId: string, text: string): Promise<string[]> {
   const mids: string[] = [];
   for (const part of splitText(text, 950)) {
-    const j = await graph("/me/messages", a.token, { method: "POST", body: JSON.stringify({ recipient: { id: userId }, message: { text: part } }) });
+    const j = await graph(msgPath(a), a.token, { method: "POST", body: JSON.stringify({ recipient: { id: userId }, message: { text: part } }) }, a.mode);
     mids.push(String(j.message_id ?? ""));
   }
   return mids;
 }
 async function senderAction(a: Account, userId: string, action: "typing_on" | "mark_seen") {
-  await graph("/me/messages", a.token, { method: "POST", body: JSON.stringify({ recipient: { id: userId }, sender_action: action }) }).catch(() => {});
+  await graph(msgPath(a), a.token, { method: "POST", body: JSON.stringify({ recipient: { id: userId }, sender_action: action }) }, a.mode).catch(() => {});
 }
 function splitText(t: string, max: number): string[] {
   const out: string[] = [];
@@ -564,7 +596,7 @@ async function handleIncoming(ev: Ev) {
   const cfg = await rpc<any>("_ig_cfg", { p_fid: a.facility_id });
   if (!cfg?.on || !AI_KEY) return;  // asistan kapalı: mesaj sadece kaydedilir
   if (inc.new_thread) {
-    graph(`/${ev.userId}?fields=username,name`, a.token)
+    graph(`/${ev.userId}?fields=username,name`, a.token, {}, a.mode)
       .then((u) => rpc("_ig_set_username", { p_ig: a.ig_id, p_user: ev.userId, p_name: String(u.username ?? u.name ?? "") }))
       .catch(() => {});
   }
