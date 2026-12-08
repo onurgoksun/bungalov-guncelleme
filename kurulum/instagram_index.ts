@@ -288,6 +288,31 @@ async function maintenance() {
   return { hesap: a ? a.username || a.ig_id : null, tur: a?.mode ?? null, yenilendi: refreshed, saglam: !err, hata: err || undefined, silinen };
 }
 
+// ---------------------------------------------------------------- geçmiş konuşmalar (bilgi kutusunu doldurmak için)
+// Son N günün DM konuşmalarını Meta'dan okur; kullanıcı adları çıkarılır (yalnızca kim yazdı: işletme / müşteri).
+async function history(days: number) {
+  const a = await rpc<Account | null>("_ig_account_any", {});
+  if (!a?.token) throw new Error("Instagram hesabı bağlı değil");
+  const since = Date.now() - Math.min(90, Math.max(1, days)) * 86400_000;
+  const base = a.mode === "fb" ? `/${a.ig_id}/conversations` : "/me/conversations";
+  let path: string | null = `${base}?platform=instagram&limit=25&fields=updated_time,messages.limit(40){message,from,created_time}`;
+  const out: { t: string; m: { k: "i" | "m"; d: string; x: string }[] }[] = [];
+  for (let page = 0; path && page < 20; page++) {
+    const j: any = path.startsWith("http") ? await (await fetch(path, { headers: { Authorization: "Bearer " + a.token }, signal: AbortSignal.timeout(20000) })).json()
+      : await graph(path, a.token, {}, a.mode);
+    if (j.error) throw new Error("Instagram: " + j.error.message);
+    let older = false;
+    for (const c of j.data ?? []) {
+      if (Date.parse(c.updated_time) < since) { older = true; continue; }
+      const msgs = (c.messages?.data ?? []).filter((x: any) => x.message && Date.parse(x.created_time) >= since).reverse()
+        .map((x: any) => ({ k: String(x.from?.id) === a.ig_id || x.from?.username === a.username ? "i" as const : "m" as const, d: String(x.created_time).slice(0, 16), x: String(x.message).slice(0, 600) }));
+      if (msgs.length) out.push({ t: String(c.updated_time).slice(0, 10), m: msgs });
+    }
+    path = older ? null : (j.paging?.next ?? null);
+  }
+  return { gun: days, konusma: out.length, mesaj: out.reduce((n, c) => n + c.m.length, 0), konusmalar: out };
+}
+
 // ---------------------------------------------------------------- Instagram'a mesaj
 async function sendText(a: Account, userId: string, text: string): Promise<string[]> {
   const mids: string[] = [];
@@ -697,6 +722,13 @@ async function handler(req: Request): Promise<Response> {
   // İmzasız çağrılar: yalnızca günlük bakım (gizli anahtarla)
   let b: any = {};
   try { b = JSON.parse(raw); } catch { /* */ }
+  if (b.action === "gecmis" && (await rpc<boolean>("_cron_ok", { p_secret: String(b.secret ?? "") }).catch(() => false))) {
+    try {
+      return Response.json(await history(Number(b.gun) || 30));
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
+  }
   if (b.action === "bakim" && (await rpc<boolean>("_cron_ok", { p_secret: String(b.secret ?? "") }).catch(() => false))) {
     try {
       return Response.json(await maintenance());
