@@ -1,21 +1,19 @@
 {
- "build": 90,
- "version": "4.34",
+ "build": 91,
+ "version": "4.35",
  "notes": [
-  "Ayarlar → Web rezervasyon sayfası: online kartla ödeme ayarları (kapora oranı, iptal koşulu) ve Airbnb'ye eklenecek takvim linkleri",
-  "Sitede online ödenen rezervasyonlar takvime kendiliğinden eklenir ve telefonunuza bildirim gelir",
-  "Ayarlar → Instagram asistanı: Instagram mesajlarına yapay zekâ ile otomatik cevap ayarları",
-  "Not: Online ödeme ve Instagram asistanı, sunucu kurulumu tamamlanınca devreye girer"
+  "Instagram asistanı: 'Asistan fiyat söylesin' seçeneği (kapalıyken fiyat soranlara rezervasyon sayfasını ve WhatsApp'ı gönderir, size bildirim gelir)",
+  "Instagram asistanı ayarları kaydedilirken sunucudaki diğer ayarlar korunur"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_90_windows.pck",
-  "sha256": "446ec8d3fa9e34f11fd97b09e55c4c7c64a858376812af967df35b2747b4e85e",
-  "size": 4218192
+  "file": "paketler/bungalov_91_windows.pck",
+  "sha256": "a0af29ccd519eec7d392d3298d15f6eaf14e17d78f179872f7a896ec1c40b647",
+  "size": 4218624
  },
  "android": {
-  "file": "paketler/bungalov_90_android.pck",
-  "sha256": "446ec8d3fa9e34f11fd97b09e55c4c7c64a858376812af967df35b2747b4e85e",
-  "size": 4218192
+  "file": "paketler/bungalov_91_android.pck",
+  "sha256": "a0af29ccd519eec7d392d3298d15f6eaf14e17d78f179872f7a896ec1c40b647",
+  "size": 4218624
  }
 }
