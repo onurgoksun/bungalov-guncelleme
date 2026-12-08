@@ -1,0 +1,219 @@
+-- =====================================================================
+--  Bungalov Yönetim · Instagram asistanı (DM'lere yapay zekâ ile anında cevap)
+--  Supabase SQL Editor'de çalıştırılır; tekrar çalıştırmak zararsızdır.
+--  Önce odeme.sql çalışmış olmalı (_rec, _free_list, _occupancy, _pay_data onu kullanır).
+--  Tüm mantık "instagram" Edge Function'ındadır; buradaki tablo ve fonksiyonlara yalnızca o
+--  (service_role) erişir. Uygulama, botun ayarını records → settings → 'instagram_bot' ile verir:
+--    {"on": true, "bilgi": "…tesis bilgileri ve sık sorulanlar…", "whatsapp": "905327222545", "durdur_saat": 12}
+-- =====================================================================
+
+-- Bağlı Instagram hesapları (bir hesap = bir tesis). Erişim anahtarı burada yenilenerek saklanır.
+create table if not exists public.ig_accounts (
+  ig_id       text primary key,                 -- Instagram profesyonel hesap numarası (webhook'taki entry.id)
+  facility_id uuid not null,
+  slug        text not null default '',         -- rezervasyon sayfasının tesis kısa adı
+  username    text not null default '',
+  token       text not null default '',
+  token_at    timestamptz,                      -- son yenileme
+  env_sig     text not null default '',         -- Secrets'taki anahtar değişince yenisine geçmek için
+  created_at  timestamptz not null default now()
+);
+
+-- Her müşteriyle konuşma
+create table if not exists public.ig_threads (
+  ig_id        text not null,
+  user_id      text not null,                   -- müşterinin Instagram kimliği (IGSID)
+  facility_id  uuid not null,
+  username     text not null default '',
+  paused_until timestamptz,                     -- işletme sahibi elle yazınca / devredilince bot susar
+  lock_until   timestamptz,                     -- aynı anda iki cevap yazılmasın
+  replies_day  date,
+  replies_n    int not null default 0,          -- günlük bot cevabı (kötüye kullanıma karşı sınır)
+  lead_day     date,                            -- "ciddi müşteri" bildirimi günde bir kez
+  handed       boolean not null default false,
+  last_at      timestamptz not null default now(),
+  primary key (ig_id, user_id)
+);
+
+create table if not exists public.ig_messages (
+  id       bigint generated always as identity primary key,
+  ig_id    text not null,
+  user_id  text not null,
+  mid      text,
+  role     text not null check (role in ('musteri', 'bot', 'insan')),
+  text     text not null default '',
+  at       timestamptz not null default now()
+);
+create unique index if not exists ig_messages_mid on public.ig_messages (mid) where mid is not null;
+create index if not exists ig_messages_thread on public.ig_messages (ig_id, user_id, id desc);
+
+alter table public.ig_accounts enable row level security;
+alter table public.ig_threads  enable row level security;
+alter table public.ig_messages enable row level security;
+-- (politika yok: misafirler ve uygulama bu tablolara doğrudan erişemez; yalnızca sunucu)
+
+-- Botun ayarı (uygulamadan)
+create or replace function public._ig_cfg(p_fid uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce((select r.data from public.records r where r.facility_id = p_fid and r.kind = 'settings'
+                    and r.rec_id = 'instagram_bot' and not coalesce(r.deleted, false)), '{}'::jsonb)
+$$;
+
+-- Gelen müşteri mesajını kaydeder. Meta aynı mesajı birden çok gönderebilir: ikincisi yok sayılır.
+create or replace function public._ig_incoming(p_ig text, p_user text, p_fid uuid, p_mid text, p_text text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_id bigint; v_new_thread boolean := false;
+begin
+  insert into public.ig_threads (ig_id, user_id, facility_id) values (p_ig, p_user, p_fid)
+  on conflict (ig_id, user_id) do update set last_at = now()
+  returning (xmax = 0) into v_new_thread;
+  insert into public.ig_messages (ig_id, user_id, mid, role, text)
+  values (p_ig, p_user, nullif(p_mid, ''), 'musteri', left(coalesce(p_text, ''), 4000))
+  on conflict (mid) where mid is not null do nothing
+  returning id into v_id;
+  return jsonb_build_object('id', v_id, 'dup', v_id is null, 'new_thread', v_new_thread);
+end $$;
+
+create or replace function public._ig_set_username(p_ig text, p_user text, p_name text)
+returns void language sql security definer set search_path = public as $$
+  update public.ig_threads set username = left(coalesce(p_name, ''), 60) where ig_id = p_ig and user_id = p_user
+$$;
+
+-- Cevap yazma sırasını alır. Müşteri art arda yazdıysa yalnızca son mesajı işleyen çağrı devam eder.
+create or replace function public._ig_claim(p_ig text, p_user text, p_after bigint, p_max int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare t public.ig_threads; v_today date := (now() at time zone 'Europe/Istanbul')::date;
+begin
+  select * into t from public.ig_threads where ig_id = p_ig and user_id = p_user for update;
+  if t.ig_id is null then return jsonb_build_object('skip', 'yok'); end if;
+  if exists (select 1 from public.ig_messages m where m.ig_id = p_ig and m.user_id = p_user and m.role = 'musteri' and m.id > p_after) then
+    return jsonb_build_object('skip', 'yeni_mesaj');
+  end if;
+  if t.paused_until is not null and t.paused_until > now() then return jsonb_build_object('skip', 'susturuldu'); end if;
+  if t.lock_until is not null and t.lock_until > now() then return jsonb_build_object('skip', 'mesgul'); end if;
+  if t.replies_day is distinct from v_today then t.replies_n := 0; end if;
+  if t.replies_n >= p_max then return jsonb_build_object('skip', 'sinir'); end if;
+  update public.ig_threads set lock_until = now() + interval '90 seconds', replies_day = v_today, replies_n = t.replies_n
+   where ig_id = p_ig and user_id = p_user;
+  return jsonb_build_object(
+    'ok', true, 'username', t.username, 'handed', t.handed,
+    'first', not exists (select 1 from public.ig_messages m where m.ig_id = p_ig and m.user_id = p_user and m.role = 'bot'),
+    'history', coalesce((select jsonb_agg(jsonb_build_object('role', h.role, 'text', h.text, 'at', h.at) order by h.id)
+                           from (select * from public.ig_messages m where m.ig_id = p_ig and m.user_id = p_user
+                                  order by m.id desc limit 30) h), '[]'::jsonb));
+end $$;
+
+-- Gönderilen bot cevabını kaydeder (mid, işletmenin kendi elle yazdıklarından ayırt etmek için gerekir)
+create or replace function public._ig_sent(p_ig text, p_user text, p_mid text, p_text text)
+returns void language sql security definer set search_path = public as $$
+  insert into public.ig_messages (ig_id, user_id, mid, role, text) values (p_ig, p_user, nullif(p_mid, ''), 'bot', left(p_text, 4000))
+  on conflict (mid) where mid is not null do nothing;
+  update public.ig_threads set replies_n = replies_n + 1, last_at = now() where ig_id = p_ig and user_id = p_user;
+$$;
+
+create or replace function public._ig_release(p_ig text, p_user text)
+returns void language sql security definer set search_path = public as $$
+  update public.ig_threads set lock_until = null where ig_id = p_ig and user_id = p_user
+$$;
+
+-- Hesaptan giden bir mesaj (echo) bize ait değilse işletme sahibi elle yazmıştır: bot o konuşmada susar.
+create or replace function public._ig_mine(p_mid text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.ig_messages where mid = p_mid and role = 'bot')
+$$;
+
+create or replace function public._ig_human(p_ig text, p_user text, p_fid uuid, p_mid text, p_text text, p_hours int)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.ig_threads (ig_id, user_id, facility_id) values (p_ig, p_user, p_fid)
+  on conflict (ig_id, user_id) do nothing;
+  insert into public.ig_messages (ig_id, user_id, mid, role, text) values (p_ig, p_user, nullif(p_mid, ''), 'insan', left(coalesce(p_text, ''), 4000))
+  on conflict (mid) where mid is not null do nothing;
+  update public.ig_threads set paused_until = now() + make_interval(hours => greatest(1, least(coalesce(p_hours, 12), 720))), last_at = now()
+   where ig_id = p_ig and user_id = p_user;
+end $$;
+
+-- Bot konuşmayı işletme sahibine devreder (susar) ya da yalnızca bir soruyu iletir; telefona bildirim gider
+create or replace function public._ig_handoff(p_ig text, p_user text, p_hours int, p_body text)
+returns void language plpgsql security definer set search_path = public as $$
+declare t public.ig_threads;
+begin
+  -- p_hours = 0: yalnızca bildirim (bot konuşmaya devam eder, ör. bilmediği bir soru işletmeye iletildi)
+  update public.ig_threads
+     set paused_until = case when coalesce(p_hours, 0) > 0 then now() + make_interval(hours => least(p_hours, 720)) else paused_until end,
+         handed = handed or coalesce(p_hours, 0) > 0
+   where ig_id = p_ig and user_id = p_user returning * into t;
+  if t.ig_id is null then return; end if;
+  insert into public.push_outbox (facility_id, title, body)
+  values (t.facility_id, 'Instagram · sizi bekleyen müşteri', left((case when t.username <> '' then '@' || t.username || ' · ' else '' end) || coalesce(p_body, ''), 300));
+  perform public._push_kick();
+end $$;
+
+-- Müsait tarih ve fiyatını öğrenip rezervasyon bağlantısı alan müşteri: günde bir kez bildirim
+create or replace function public._ig_lead(p_ig text, p_user text, p_body text)
+returns void language plpgsql security definer set search_path = public as $$
+declare t public.ig_threads; v_today date := (now() at time zone 'Europe/Istanbul')::date;
+begin
+  update public.ig_threads set lead_day = v_today
+   where ig_id = p_ig and user_id = p_user and lead_day is distinct from v_today returning * into t;
+  if t.ig_id is null then return; end if;
+  insert into public.push_outbox (facility_id, title, body)
+  values (t.facility_id, 'Instagram · rezervasyon ilgisi', left((case when t.username <> '' then '@' || t.username || ' · ' else '' end) || coalesce(p_body, ''), 300));
+  perform public._push_kick();
+end $$;
+
+-- Hesap kaydı ve anahtar yenileme (sunucu kendisi yapar)
+create or replace function public._ig_account(p_ig text)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select to_jsonb(a) from public.ig_accounts a where a.ig_id = p_ig
+$$;
+
+create or replace function public._ig_account_any()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select to_jsonb(a) from public.ig_accounts a order by a.created_at limit 1
+$$;
+
+create or replace function public._ig_account_set(p_ig text, p_fid uuid, p_slug text, p_username text, p_token text, p_env_sig text, p_refreshed boolean)
+returns void language sql security definer set search_path = public as $$
+  insert into public.ig_accounts (ig_id, facility_id, slug, username, token, env_sig, token_at)
+  values (p_ig, p_fid, coalesce(p_slug, ''), coalesce(p_username, ''), p_token, coalesce(p_env_sig, ''), case when p_refreshed then now() end)
+  on conflict (ig_id) do update set facility_id = excluded.facility_id, slug = excluded.slug,
+    username = case when excluded.username <> '' then excluded.username else ig_accounts.username end,
+    token = excluded.token, env_sig = excluded.env_sig,
+    token_at = case when p_refreshed then now() else ig_accounts.token_at end
+$$;
+
+-- 90 günden eski mesajlar silinir (kişisel veriyi gereğinden uzun tutmamak için)
+create or replace function public._ig_cleanup()
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  delete from public.ig_messages where at < now() - interval '90 days';
+  get diagnostics n = row_count;
+  delete from public.ig_threads t where t.last_at < now() - interval '90 days';
+  return n;
+end $$;
+
+do $$
+declare fn text;
+begin
+  foreach fn in array array['_ig_cfg(uuid)', '_ig_incoming(text,text,uuid,text,text)', '_ig_set_username(text,text,text)',
+    '_ig_claim(text,text,bigint,int)', '_ig_sent(text,text,text,text)', '_ig_release(text,text)', '_ig_mine(text)',
+    '_ig_human(text,text,uuid,text,text,int)', '_ig_handoff(text,text,int,text)', '_ig_lead(text,text,text)',
+    '_ig_account(text)', '_ig_account_any()', '_ig_account_set(text,uuid,text,text,text,text,boolean)', '_ig_cleanup()']
+  loop
+    execute format('revoke execute on function public.%s from public, anon, authenticated', fn);
+    execute format('grant execute on function public.%s to service_role', fn);
+  end loop;
+end $$;
+
+-- Günlük bakım: Instagram anahtarını yeniler (60 günlük anahtarın süresi dolmasın), eski mesajları siler
+select cron.unschedule('instagram-bakim') where exists (select 1 from cron.job where jobname = 'instagram-bakim');
+select cron.schedule('instagram-bakim', '17 4 * * *', $c$
+  select net.http_post(
+    url := 'https://sbqjblbiwivytybtlxdi.supabase.co/functions/v1/instagram',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'apikey', 'sb_publishable_YeZQ1VWS7RrQMxW5Ubrykg_7q_k0N9A'),
+    body := jsonb_build_object('action', 'bakim',
+      'secret', (select decrypted_secret from vault.decrypted_secrets where name = 'odeme_cron_secret')),
+    timeout_milliseconds := 60000)
+$c$);
