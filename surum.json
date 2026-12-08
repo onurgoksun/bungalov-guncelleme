@@ -1,19 +1,21 @@
 {
- "build": 89,
- "version": "4.33",
+ "build": 90,
+ "version": "4.34",
  "notes": [
-  "Takvimde her rezervasyonun nereden geldiği görünür: Airbnb, Web sitesi ya da Telefon",
-  "Misafir kartında Ara ve WhatsApp düğmeleri: tek dokunuşla arama ekranı ya da WhatsApp sohbeti açılır"
+  "Ayarlar → Web rezervasyon sayfası: online kartla ödeme ayarları (kapora oranı, iptal koşulu) ve Airbnb'ye eklenecek takvim linkleri",
+  "Sitede online ödenen rezervasyonlar takvime kendiliğinden eklenir ve telefonunuza bildirim gelir",
+  "Ayarlar → Instagram asistanı: Instagram mesajlarına yapay zekâ ile otomatik cevap ayarları",
+  "Not: Online ödeme ve Instagram asistanı, sunucu kurulumu tamamlanınca devreye girer"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_89_windows.pck",
-  "sha256": "cb9e39009538eb1bdbc89825dde008823509c712afcef725d8de3d3946920330",
-  "size": 4208656
+  "file": "paketler/bungalov_90_windows.pck",
+  "sha256": "446ec8d3fa9e34f11fd97b09e55c4c7c64a858376812af967df35b2747b4e85e",
+  "size": 4218192
  },
  "android": {
-  "file": "paketler/bungalov_89_android.pck",
-  "sha256": "cb9e39009538eb1bdbc89825dde008823509c712afcef725d8de3d3946920330",
-  "size": 4208656
+  "file": "paketler/bungalov_90_android.pck",
+  "sha256": "446ec8d3fa9e34f11fd97b09e55c4c7c64a858376812af967df35b2747b4e85e",
+  "size": 4218192
  }
 }
