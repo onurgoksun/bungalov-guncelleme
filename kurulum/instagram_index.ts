@@ -343,7 +343,7 @@ function splitText(t: string, max: number): string[] {
 }
 
 // ---------------------------------------------------------------- araçlar: müsaitlik, doluluk, devret
-type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string };
+type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[] };
 
 function bookingLink(ci: string, co: string, units: number, guests: number) {
   const p = new URLSearchParams({ t: SLUG, ci, co });
@@ -373,7 +373,7 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
   const priceOff = ctx.cfg?.fiyat === false;
   if (free.length >= units && priceOff) {
     // Fiyatlar güncellenene kadar fiyat söylenmez: müsaitlik + rezervasyon sayfası + WhatsApp, işletmeye bildirim
-    bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""}${guests ? " · " + guests + " kişi" : ""} · fiyat bekliyor` }));
+    if (!ctx.dry) bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""}${guests ? " · " + guests + " kişi" : ""} · fiyat bekliyor` }));
     return {
       musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, bos_bungalov: free.length, kisi_notu: note,
       fiyat: "GİZLİ — fiyat söyleme. Güncel fiyat için rezervasyon sayfasını ve WhatsApp'ı öner; işletme sahibinin fiyatı kısa sürede ileteceğini söyle.",
@@ -392,7 +392,7 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
     const pct = Math.min(100, Math.max(1, Number(f.pay?.kapora_pct) || 30));
     const payOn = !!(f.on && f.pay?.on);
     const link = f.on ? bookingLink(ci, co, units, guests) : null;
-    bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""} · ${tl(total)}` }));
+    if (!ctx.dry) bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""} · ${tl(total)}` }));
     return {
       musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, bos_bungalov: free.length,
       toplam: tl(total), gece_gece: nights, kisi_notu: note,
@@ -434,7 +434,7 @@ async function toolDoluluk(ctx: Ctx, inp: any) {
 async function toolDevret(ctx: Ctx, inp: any) {
   const ozet = String(inp.ozet ?? inp.sebep ?? "").slice(0, 240);
   const silence = inp.sustur !== false;
-  await rpc("_ig_handoff", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_hours: silence ? Number(ctx.cfg?.devret_saat) || 24 : 0, p_body: ozet });
+  if (!ctx.dry) await rpc("_ig_handoff", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_hours: silence ? Number(ctx.cfg?.devret_saat) || 24 : 0, p_body: ozet });
   return silence
     ? { tamam: true, not: "Bu konuşmada artık sen cevap vermeyeceksin. Müşteriye işletme sahibinin en kısa sürede buradan döneceğini söyle; acilse WhatsApp'ı ver.", whatsapp: "wa.me/" + waNumber(ctx.cfg) }
     : { tamam: true, not: "Soru işletme sahibine iletildi; sohbete devam edebilirsin. Müşteriye bunu en kısa sürede öğrenip döneceğinizi söyle, beklemek istemezse WhatsApp'ı ver.", whatsapp: "wa.me/" + waNumber(ctx.cfg) };
@@ -479,6 +479,11 @@ const TOOLS = [
 ];
 
 async function runTool(ctx: Ctx, name: string, inp: any) {
+  const out = await runTool0(ctx, name, inp);
+  ctx.trace?.push({ arac: name, girdi: inp, sonuc: out });
+  return out;
+}
+async function runTool0(ctx: Ctx, name: string, inp: any) {
   try {
     if (name === "musaitlik") return await toolMusaitlik(ctx, inp);
     if (name === "doluluk") return await toolDoluluk(ctx, inp);
@@ -765,6 +770,30 @@ async function handler(req: Request): Promise<Response> {
   // İmzasız çağrılar: yalnızca günlük bakım (gizli anahtarla)
   let b: any = {};
   try { b = JSON.parse(raw); } catch { /* */ }
+  if (b.action === "dene" && (await rpc<boolean>("_cron_ok", { p_secret: String(b.secret ?? "") }).catch(() => false))) {
+    // Deneme: Instagram'a hiçbir şey göndermeden ve bildirim üretmeden botun cevabını döndürür
+    try {
+      const a = await rpc<Account | null>("_ig_account_any", {});
+      if (!a) throw new Error("hesap yok");
+      const cfg = { ...(await rpc<any>("_ig_cfg", { p_fid: a.facility_id })), ...(b.cfg ?? {}) };
+      const fac = await rpc<any>("_pay_data", { p_slug: a.slug || SLUG }).catch(() => null);
+      const sorular: any[] = Array.isArray(b.sorular) ? b.sorular : [];
+      const results = [];
+      for (const q of sorular.slice(0, 25)) {
+        const hist = (Array.isArray(q.gecmis) ? q.gecmis : []).map((h: any) => ({ role: h.r === "bot" ? "bot" : h.r === "insan" ? "insan" : "musteri", text: String(h.t ?? "") }));
+        hist.push({ role: "musteri", text: String(q.soru ?? "") });
+        const ctx: Ctx = { a, userId: "deneme", fac, cfg, username: String(q.kullanici ?? ""), name: String(q.isim ?? ""), dry: true, trace: [] };
+        const t0 = Date.now();
+        let cevap = "";
+        try { cevap = await askAI(ctx, hist, hist.length === 1); } catch (e) { cevap = "HATA: " + (e instanceof Error ? e.message : e); }
+        results.push({ soru: q.soru, isim: q.isim ?? "", cevap, araclar: ctx.trace!.map((x) => ({ arac: x.arac, girdi: x.girdi, ozet: JSON.stringify(x.sonuc).slice(0, 300) })), ms: Date.now() - t0 });
+      }
+      await rpc("_ig_hist_put", { p_conv: "deneme:" + Date.now(), p_updated: new Date().toISOString(), p_msgs: results as any });
+      return Response.json({ adet: results.length });
+    } catch (e) {
+      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
+  }
   if (b.action === "gecmis" && (await rpc<boolean>("_cron_ok", { p_secret: String(b.secret ?? "") }).catch(() => false))) {
     bg(historyJob(Number(b.gun) || 30));
     return Response.json({ basladi: true });
