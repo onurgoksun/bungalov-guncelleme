@@ -133,6 +133,29 @@ body.embed .hero { display: none; }
 .callus a { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 14px 18px; border: 1px solid var(--line2); border-radius: 2px; color: var(--ink); text-decoration: none; font-family: var(--serif); font-size: 24px; font-weight: 600; letter-spacing: .01em; transition: border-color .15s, color .15s; }
 .callus a:hover { border-color: var(--brand); color: var(--brand2); }
 .callus svg { color: var(--brand); flex: none; }
+.price { margin-top: 14px; padding: 14px 14px 12px; background: var(--soft); border-radius: var(--radius); font-size: 14px; }
+.price .tot { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.price .tot b { font-family: var(--serif); font-size: 26px; font-weight: 600; }
+.price .tot span { color: var(--ink2); }
+.price details { margin-top: 6px; }
+.price summary { cursor: pointer; color: var(--brand2); font-size: 13px; }
+.price table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13.5px; }
+.price td { padding: 5px 0; border-top: 1px solid var(--line); }
+.price td:last-child { text-align: right; white-space: nowrap; }
+.price s { color: var(--ink3); margin-right: 6px; }
+.price .tag { display: inline-block; font-size: 11px; color: var(--brand2); margin-left: 6px; }
+.pmode { display: grid; gap: 8px; margin-top: 14px; }
+.pmode label { display: flex; gap: 12px; align-items: center; padding: 13px 14px; border: 1px solid var(--line2); border-radius: var(--radius); background: #fff; cursor: pointer; }
+.pmode label:has(input:checked) { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.pmode input { width: 18px; height: 18px; accent-color: var(--brand); margin: 0; }
+.pmode .t { flex: 1; } .pmode .t b { display: block; font-weight: 500; } .pmode .t small { color: var(--ink2); font-size: 12.5px; }
+.pmode .a { font-family: var(--serif); font-size: 20px; font-weight: 600; white-space: nowrap; }
+.policy { margin-top: 12px; padding: 11px 13px; border-left: 3px solid var(--brand); background: #fff; font-size: 13px; color: var(--ink2); white-space: pre-line; }
+.secure { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--ink3); }
+.payfrm { width: 100%; min-height: 620px; border: 0; background: #fff; border-radius: var(--radius); }
+body.paying .grid { grid-template-columns: minmax(0, 1fr); max-width: 620px; margin: 0 auto; }
+body.paying .grid > section { display: none; }
+.testbar { margin: 0 0 10px; padding: 8px 12px; background: #fff4d6; color: #6a4a00; font-size: 12.5px; border-radius: var(--radius); }
 .state { padding: 24px 6px 8px; text-align: center; }
 .state h2 { font-size: 30px; margin-bottom: 8px; }
 .state p { color: var(--ink2); margin: 6px auto; }
@@ -200,7 +223,8 @@ body.embed .hero { display: none; }
           <button class="primary" id="next1" disabled>Tarih seçin</button>
           <div class="sumline hidden" id="sumline" role="status"><b id="nightsTxt"></b><div class="av" id="availTxt"></div></div>
           <p class="note hidden" id="verify"><a class="wa" href="https://wa.me/905327222545" target="_blank" rel="noopener">WhatsApp’tan müsaitlik teyidi iste</a></p>
-          <div class="note">Henüz ödeme alınmaz. Talebiniz bize iletilir, sizi arayarak rezervasyonu kesinleştiririz.</div>
+          <div class="price hidden" id="priceBox" aria-live="polite"></div>
+          <div class="note" id="payNote">Henüz ödeme alınmaz. Talebiniz bize iletilir, sizi arayarak rezervasyonu kesinleştiririz.</div>
           <div class="callus"><span>Dilerseniz bizi arayın</span><a href="tel:+905327222545" target="_top" aria-label="Bizi arayın: +90 532 722 25 45"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>+90 532 722 25 45</a></div>
         </div>
 
@@ -210,11 +234,35 @@ body.embed .hero { display: none; }
           <div class="sel" style="margin-bottom:6px"><div style="padding:12px 14px;font-size:15px"><b id="s2Dates" style="font-weight:500"></b><div style="color:var(--ink2);font-size:13px" id="s2Meta"></div></div></div>
           <div class="f"><label for="name">Ad soyad</label><input id="name" autocomplete="name" maxlength="80" placeholder="Adınız ve soyadınız"></div>
           <div class="f"><label for="phone">Telefon</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="05xx xxx xx xx"></div>
+          <div class="f hidden" id="emailF"><label for="email">E-posta</label><input id="email" type="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="ornek@mail.com"></div>
           <div class="f"><label for="note">Not <span style="color:var(--ink3);font-weight:400">(isteğe bağlı)</span></label><textarea id="note" maxlength="500" placeholder="Örn. evcil hayvanımız var, geç giriş yapacağız…"></textarea></div>
           <label class="kvkk"><input type="checkbox" id="kvkk"><span>Bilgilerimin rezervasyon talebim için kullanılmasını kabul ediyorum. <a href="https://labellabungalov.com/kvkk-aydinlatma-metni/" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a></span></label>
+          <div id="payF" class="hidden">
+            <div class="pmode" id="pmode"></div>
+            <div class="policy" id="policy"></div>
+            <label class="kvkk"><input type="checkbox" id="terms"><span><a href="https://labellabungalov.com/on-bilgilendirme-formu/" target="_blank" rel="noopener">Ön bilgilendirme formunu</a>, <a href="https://labellabungalov.com/mesafeli-satis-sozlesmesi/" target="_blank" rel="noopener">mesafeli satış sözleşmesini</a> ve <a href="https://labellabungalov.com/iptal-ve-iade-kosullari/" target="_blank" rel="noopener">iptal ve iade koşullarını</a> okudum, kabul ediyorum.</span></label>
+          </div>
           <button class="primary" id="send" disabled>Talebi gönder</button>
+          <div class="secure hidden" id="secure"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Kart bilgileriniz İş Bankası'nın güvenli ödeme sayfasında girilir, bizde saklanmaz.</div>
           <div class="err hidden" id="stayChanged" role="status">Seçiminizin müsaitliği artık doğrulanamıyor. Geri dönüp tarihleri veya bungalov sayısını kontrol edin.</div>
           <div class="err" id="err2" role="alert"></div>
+        </div>
+
+        <div id="step3" class="hidden">
+          <button type="button" class="back" id="back3"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Geri</button>
+          <h3 class="q" id="s3Title">Güvenli ödeme</h3>
+          <p class="testbar hidden" id="testbar">Deneme modu: bu ödemeden gerçek para çekilmez.</p>
+          <p id="holdTxt" style="color:var(--ink2);font-size:14.5px;margin:6px 0 0"></p>
+          <form id="bankForm" method="POST" target="_top" class="hidden"></form>
+          <button class="primary hidden" id="retry">Tekrar dene</button>
+        </div>
+
+        <div id="paid" class="state hidden">
+          <div class="ok-ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+          <h2 id="paidTitle">Rezervasyonunuz kesinleşti</h2>
+          <p id="paidTxt"></p>
+          <p>Rezervasyonunuz bize ulaştı. Girişten önce size WhatsApp'tan yol tarifi ve bilgilendirme göndereceğiz.</p>
+          <p style="margin-top:16px"><a class="wa" href="https://wa.me/905327222545" target="_blank" rel="noopener">Sorunuz olursa WhatsApp: 0532 722 25 45</a></p>
         </div>
 
         <div id="done" class="state hidden">
@@ -246,7 +294,17 @@ body.embed .hero { display: none; }
   if (Q.get("embed") === "1" || window.self !== window.top) document.body.classList.add("embed");
 
   var $ = function (id) { return document.getElementById(id); };
-  var S = { free: {}, total: 0, today: null, view: null, ci: null, co: null, guests: 2, units: 1, sending: false, step: 1, gopen: false };
+  var S = { free: {}, total: 0, today: null, view: null, ci: null, co: null, guests: 2, units: 1, sending: false, step: 1, gopen: false, quote: null, payOn: false, test: false, mode: "kapora", oid: null };
+  // Instagram asistanı ya da başka bir yerden gelen hazır seçim: ?ci=2027-01-15&co=2027-01-17&n=1&k=2
+  var PRE = (function () {
+    var re = /^\d{4}-\d{2}-\d{2}$/, ci = Q.get("ci") || "", co = Q.get("co") || "";
+    return re.test(ci) && re.test(co) && co > ci ? { ci: ci, co: co } : null;
+  })();
+  (function () {
+    var n = parseInt(Q.get("n"), 10), k = parseInt(Q.get("k"), 10);
+    if (n >= 1 && n <= 10) S.units = n;
+    if (k >= 1 && k <= 50) S.guests = k;
+  })();
 
   // ---- tarih yardımcıları (yerel saat, "YYYY-MM-DD")
   function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
@@ -272,6 +330,127 @@ body.embed .hero { display: none; }
     });
   }
 
+  // ---- fiyat ve online ödeme ("odeme" sunucu fonksiyonu)
+  var FN = API + "/functions/v1/odeme";
+  function fn(body) {
+    return fetch(FN, { method: "POST", cache: "no-store", headers: { "apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.error) throw new Error(j.error || "Sunucuya ulaşılamadı"); return j; }); });
+  }
+  function tl(v) { return Math.round(v).toLocaleString("tr-TR") + " ₺"; }
+  var qSeq = 0;
+  function quoteKey() { return S.ci + "|" + S.co + "|" + S.units; }
+  function fetchQuote() {
+    var key = quoteKey(), my = ++qSeq;
+    if (S.quote && S.quote.key === key) return;
+    S.quote = { key: key, loading: true };
+    renderPrice();
+    fn({ action: "quote", slug: SLUG, ci: S.ci, co: S.co, units: S.units }).then(function (q) {
+      if (my !== qSeq) return;
+      q.key = key; S.quote = q; S.payOn = !!q.pay_on; S.test = !!q.test;
+      if (!(q.total > 0)) S.payOn = false;
+      renderPrice(); drawForm(); postHeight();
+    }).catch(function () {
+      if (my !== qSeq) return;
+      S.quote = { key: key, failed: true }; renderPrice(); drawForm();
+    });
+  }
+  function renderPrice() {
+    var box = $("priceBox"), q = S.quote;
+    var show = !!(S.ci && S.co && q && !q.failed && (q.loading || q.total > 0));
+    box.classList.toggle("hidden", !show);
+    if (!show) return;
+    if (q.loading) { box.innerHTML = '<div class="tot"><span>Fiyat hesaplanıyor…</span></div>'; return; }
+    var rows = q.nights.map(function (x) {
+      var tag = x.camp ? '<span class="tag">' + x.camp.replace(/[<>&]/g, "") + '</span>' : (x.streak > 0 ? '<span class="tag">uzun konaklama</span>' : "");
+      return "<tr><td>" + cell(x.date) + tag + "</td><td>" + (x.final < x.list ? "<s>" + tl(x.list) + "</s>" : "") + tl(x.final) + "</td></tr>";
+    }).join("");
+    box.innerHTML = '<div class="tot"><span>' + diff(S.ci, S.co) + " gece" + (S.units > 1 ? " · " + S.units + " bungalov" : "") + ' toplam</span><b>' + tl(q.total) + '</b></div>' +
+      '<details><summary>Gece gece fiyatlar</summary><table>' + rows + '</table></details>';
+  }
+  function payAmount() { return !S.quote || !S.quote.total ? 0 : (S.mode === "tam" ? S.quote.total : S.quote.kapora); }
+  function drawPay() {
+    var q = S.quote, on = !!(S.payOn && q && q.total > 0);
+    $("emailF").classList.toggle("hidden", !on);
+    $("payF").classList.toggle("hidden", !on);
+    $("secure").classList.toggle("hidden", !on);
+    $("payNote").textContent = on ? "Kapora ya da tamamını kartla ödeyin, rezervasyonunuz hemen kesinleşsin." :
+      "Henüz ödeme alınmaz. Talebiniz bize iletilir, sizi arayarak rezervasyonu kesinleştiririz.";
+    if (!on) return;
+    if ($("pmode").dataset.key !== q.key) {
+      $("pmode").dataset.key = q.key;
+      $("pmode").innerHTML =
+        '<label><input type="radio" name="pm" value="kapora"' + (S.mode !== "tam" ? " checked" : "") + '><span class="t"><b>Kapora öde</b><small>Toplamın %' + q.kapora_pct + "'u şimdi, kalan " + tl(q.total - q.kapora) + ' girişte</small></span><span class="a">' + tl(q.kapora) + '</span></label>' +
+        '<label><input type="radio" name="pm" value="tam"' + (S.mode === "tam" ? " checked" : "") + '><span class="t"><b>Tamamını öde</b><small>Girişte ödeme yapmazsınız</small></span><span class="a">' + tl(q.total) + '</span></label>';
+      $("policy").textContent = q.policy || "";
+      $("policy").classList.toggle("hidden", !q.policy);
+    }
+  }
+  function emailOk() { return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test($("email").value.trim()); }
+
+  var payPoll = null;
+  function showPaid(st) {
+    clearInterval(payPoll); payPoll = null;
+    S.step = 4;
+    ["step1", "step2", "step3", "done"].forEach(function (id) { $(id).classList.add("hidden"); });
+    $("paid").classList.remove("hidden");
+    document.body.classList.add("paying");
+    if (st && st.ci) $("paidTxt").textContent = pretty(st.ci) + " – " + pretty(st.co) + " · " + diff(st.ci, st.co) + " gece · " +
+      (st.mode === "tam" ? "Tamamı ödendi: " + tl(st.paid) : "Kapora ödendi: " + tl(st.paid) + " · Girişte kalan: " + tl(Math.max(0, st.total - st.paid)));
+    postHeight();
+    try { window.parent && window.parent !== window && window.parent.postMessage({ labella: "odeme-tamam" }, "*"); } catch (e) {}
+  }
+  function watch(oid) {
+    clearInterval(payPoll);
+    var n = 0;
+    payPoll = setInterval(function () {
+      if (++n > 300) { clearInterval(payPoll); return; }
+      fn({ action: "status", oid: oid }).then(function (st) {
+        if (st.status === "odendi") showPaid(st);
+        else if ((st.status === "basarisiz" || st.status === "suresi_doldu") && S.step === 3) {
+          clearInterval(payPoll);
+          bankReturn(oid, "hata");
+        }
+      }).catch(function () {});
+    }, 4000);
+  }
+  function startPay() {
+    if (S.sending) return;
+    S.sending = true; drawForm();
+    $("send").textContent = "Ödeme sayfası açılıyor…";
+    $("err2").textContent = "";
+    fn({ action: "start", slug: SLUG, ci: S.ci, co: S.co, units: S.units, guests: S.guests, mode: S.mode,
+         name: $("name").value.trim(), phone: $("phone").value.trim(), email: $("email").value.trim(), note: $("note").value.trim(), consent: $("terms").checked })
+      .then(function (r) {
+        S.oid = r.oid; S.step = 3;
+        $("testbar").classList.toggle("hidden", !r.test);
+        $("s3Title").textContent = "Bankaya yönlendiriliyorsunuz…";
+        $("holdTxt").textContent = "Tarihleriniz " + r.expires_min + " dakika boyunca sizin için ayrıldı. Ödenecek tutar: " + tl(r.amount) + ". İş Bankası'nın güvenli ödeme sayfası açılıyor.";
+        drawForm(); postHeight();
+        var f = $("bankForm"); f.innerHTML = ""; f.action = r.gateway;
+        Object.keys(r.inputs).forEach(function (k) { var i = document.createElement("input"); i.type = "hidden"; i.name = k; i.value = r.inputs[k]; f.appendChild(i); });
+        setTimeout(function () { f.submit(); }, 400);
+      })
+      .catch(function (e) {
+        $("err2").textContent = e.message || "Ödeme başlatılamadı.";
+        load().catch(function () {});
+      })
+      .then(function () { S.sending = false; if (S.step === 2) drawForm(); });
+  }
+
+  // Bankadan dönüş: ?odeme=SİPARİŞ&sonuc=ok|hata
+  function bankReturn(oid, sonuc) {
+    S.oid = oid; S.step = 3;
+    $("app").classList.remove("hidden");
+    $("s3Title").textContent = sonuc === "ok" ? "Ödemeniz kontrol ediliyor…" : "Ödeme tamamlanamadı";
+    $("holdTxt").textContent = sonuc === "ok" ? "Birkaç saniye sürebilir, sayfayı kapatmayın." :
+      "Kartınızdan para çekilmedi. Kart bilgilerinizi kontrol edip tekrar deneyebilir ya da bize WhatsApp'tan yazabilirsiniz.";
+    $("retry").classList.toggle("hidden", sonuc === "ok");
+    $("back3").classList.add("hidden");
+    drawForm(); postHeight();
+    if (sonuc === "ok") watch(oid);
+  }
+  $("retry").onclick = function () { location.href = location.pathname + "?t=" + encodeURIComponent(SLUG); };
+
   // ---- doluluk
   var loading;
   function load() {
@@ -286,9 +465,15 @@ body.embed .hero { display: none; }
       r.days.forEach(function (x) {
         if (Number.isInteger(x.free) && x.free >= 0 && x.free <= S.total) S.free[x.d] = x.free;
       });
+      S.units = Math.max(1, Math.min(S.units, S.total || 1));
+      S.guests = Math.min(S.guests, S.units * 5);
+      if (PRE && !S.ci && PRE.ci >= S.today && diff(PRE.ci, PRE.co) <= 30) {
+        S.ci = PRE.ci; S.co = PRE.co; S.view = PRE.ci.slice(0, 8) + "01";
+      }
+      PRE = null;
       if (!S.view) S.view = S.today.slice(0, 8) + "01";
       $("phSub").textContent = "Sapanca, Sakarya · " + S.total + " bungalov";
-      if (S.step !== 3) draw();
+      if (S.step < 3) draw();
     }).finally(function () { loading = null; });
     return loading;
   }
@@ -425,20 +610,29 @@ body.embed .hero { display: none; }
         tooFew ? "Seçtiğiniz sayıda bungalov tüm geceler boyunca boş değil. Tarihleri veya bungalov sayısını değiştirin." :
         "Aynı bungalovun tüm gecelerde boş olduğunu takvimden doğrulayamıyoruz.";
     }
+    if (n && available) fetchQuote(); else { S.quote = null; qSeq++; }
+    renderPrice();
+    drawPay();
     $("next1").disabled = !available;
     $("next1").textContent = n ? "Devam et" : (S.ci ? "Çıkış tarihini seçin" : "Tarih seçin");
     $("stayChanged").classList.toggle("hidden", S.step !== 2 || available);
 
     $("s2Dates").textContent = S.ci && S.co ? (short(S.ci) + " – " + short(S.co) + " · " + n + " gece") : "";
     $("s2Meta").textContent = guestText();
-    var ready = available && $("name").value.trim().length >= 3 && $("phone").value.replace(/\D/g, "").length >= 10 && $("kvkk").checked && !S.sending;
+    var payOn = !!(S.payOn && S.quote && S.quote.total > 0);
+    var ready = available && $("name").value.trim().length >= 3 && $("phone").value.replace(/\D/g, "").length >= 10 && $("kvkk").checked && !S.sending &&
+      (!payOn || (emailOk() && $("terms").checked));
     $("send").disabled = !ready;
+    if (!S.sending) $("send").textContent = payOn ? "Ödemeye geç · " + tl(payAmount()) : "Talebi gönder";
     $("step1").classList.toggle("hidden", S.step !== 1);
     $("step2").classList.toggle("hidden", S.step !== 2);
+    $("step3").classList.toggle("hidden", S.step !== 3);
+    document.body.classList.toggle("paying", S.step === 3);
   }
 
   function send() {
     if ($("send").disabled || S.sending || S.step !== 2) return;
+    if (S.payOn && S.quote && S.quote.total > 0) { startPay(); return; }
     var request = {
       p_slug: SLUG, p_ci: S.ci, p_co: S.co, p_guests: S.guests, p_units: S.units,
       p_name: $("name").value.trim(), p_phone: $("phone").value.trim(), p_note: $("note").value.trim()
@@ -462,13 +656,13 @@ body.embed .hero { display: none; }
       $("step1").classList.add("hidden"); $("step2").classList.add("hidden");
       $("done").classList.remove("hidden");
       $("doneTxt").textContent = pretty(request.p_ci) + " – " + pretty(request.p_co) + " · " + diff(request.p_ci, request.p_co) + " gece · " + request.p_guests + " kişi" + (request.p_units > 1 ? " · " + request.p_units + " bungalov" : "");
-      S.step = 3;
+      S.step = 9;
       postHeight();
       try { window.parent && window.parent.postMessage({ labella: "talep-gonderildi" }, "*"); } catch (e) {}
     }).catch(function (e) {
       $("err2").textContent = e.message || "Talep gönderilemedi. Lütfen tekrar deneyin.";
     }).then(function () {
-      S.sending = false; $("send").textContent = "Talebi gönder"; if (S.step !== 3) drawForm();
+      S.sending = false; $("send").textContent = "Talebi gönder"; if (S.step !== 9) drawForm();
     });
   }
 
@@ -516,8 +710,13 @@ body.embed .hero { display: none; }
   $("back").onclick = function () { S.step = 1; drawForm(); postHeight(); };
   ["name", "phone", "note"].forEach(function (id) { $(id).addEventListener("input", drawForm); });
   $("kvkk").addEventListener("change", drawForm);
+  $("terms").addEventListener("change", drawForm);
+  $("email").addEventListener("input", drawForm);
+  $("pmode").addEventListener("change", function (e) { if (e.target && e.target.name === "pm") { S.mode = e.target.value; drawForm(); } });
+  $("back3").onclick = function () { clearInterval(payPoll); S.step = 2; drawForm(); postHeight(); };
   $("send").onclick = send;
 
+  if (Q.get("odeme")) bankReturn(Q.get("odeme"), Q.get("sonuc") === "ok" ? "ok" : "hata");
   load().catch(function (e) {
     if (/kapalı/i.test(e.message || "")) {
       $("app").classList.add("hidden");
@@ -528,7 +727,7 @@ body.embed .hero { display: none; }
     postHeight();
   });
   // açık kalırsa doluluk dakikada bir tazelenir
-  setInterval(function () { if (!S.sending && S.step !== 3 && document.visibilityState === "visible") load().catch(function () {}); }, 60000);
+  setInterval(function () { if (!S.sending && S.step < 3 && document.visibilityState === "visible") load().catch(function () {}); }, 60000);
 })();
 </script>
 </body>
