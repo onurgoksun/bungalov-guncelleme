@@ -151,6 +151,8 @@ const AI_MODEL = env("AI_MODEL", "claude-sonnet-5-5");
 const VER = env("IG_API_VERSION", "v25.0");
 const HOST = { ig: env("IG_GRAPH_IG", "https://graph.instagram.com"), fb: env("IG_GRAPH_FB", "https://graph.facebook.com") };
 const IG_ACCOUNT_ID = env("IG_ACCOUNT_ID");
+const META_APP_ID = env("META_APP_ID", "1724798995730667");
+const CONNECT_URI = env("SUPABASE_URL") + "/functions/v1/instagram/baglan";
 const AI_URL = env("AI_URL", "https://api.anthropic.com/v1/messages");
 const PAGE = "https://onurgoksun.github.io/bungalov-guncelleme/rezervasyon/";
 const WAIT_MS = Number(env("IG_WAIT_MS", "3500"));      // müşteri art arda yazıyorsa hepsini birlikte cevaplamak için
@@ -255,7 +257,7 @@ async function maintenance() {
   let a = await rpc<Account | null>("_ig_account_any", {});
   let err = "";
   try {
-    if (!a || (ENV_TOKEN && a.env_sig !== (await sha16(ENV_TOKEN)))) a = await registerFromEnv();
+    if ((!a && ENV_TOKEN) || (a && ENV_TOKEN && a.env_sig !== (await sha16(ENV_TOKEN)))) a = (await registerFromEnv()) ?? a;
   } catch (e) { err = e instanceof Error ? e.message : String(e); }
   let refreshed = false;
   if (a?.token && a.mode !== "fb") {
@@ -632,8 +634,46 @@ async function handleIncoming(ev: Ev) {
 }
 
 // ---------------------------------------------------------------- yönlendirme
+// Meta "Unified login" bağlantısı: işletme yetkilisi Meta'nın giriş adresini açıp onaylar, Meta buraya
+// bir kod ile döner; sunucu kodu süresiz anahtarla değiştirip veritabanına kaydeder (anahtarı kimse kopyalamaz).
+// Yalnızca veritabanında izin verilmiş Instagram hesabı (ig_allowed) bağlanabilir.
+async function connectCallback(url: URL): Promise<Response> {
+  const page = (ok: boolean, msg: string) => new Response(
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Instagram bağlantısı</title>` +
+    `<body style="font-family:system-ui,sans-serif;background:#faf7f2;color:#1d2a22;display:grid;place-items:center;min-height:90vh;margin:0;padding:16px">` +
+    `<div style="max-width:420px;background:#fff;border:1px solid #e6dfd3;border-radius:10px;padding:28px;text-align:center">` +
+    `<div style="font-size:40px">${ok ? "✅" : "⚠️"}</div><h2 style="margin:8px 0 6px">${ok ? "Instagram bağlandı" : "Bağlanamadı"}</h2>` +
+    `<p style="color:#5b6b60;line-height:1.5">${msg}</p></div></body>`,
+    { status: ok ? 200 : 400, headers: { "Content-Type": "text/html; charset=utf-8" } });
+  const esc = (t: string) => t.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" } as any)[c]);
+  const code = url.searchParams.get("code") ?? "";
+  if (!code) return page(false, esc(url.searchParams.get("error_description") ?? "Onay verilmedi."));
+  if (!APP_SECRET) return page(false, "Sunucuda uygulama anahtarı (IG_APP_SECRET) henüz yok. Önce onu ekleyin, sonra tekrar deneyin.");
+  try {
+    const q = new URLSearchParams({ client_id: META_APP_ID, client_secret: APP_SECRET, redirect_uri: CONNECT_URI, code });
+    const r = await fetch(HOST.fb + "/" + VER + "/oauth/access_token?" + q.toString(), { signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) throw new Error(j.error?.message ?? "HTTP " + r.status);
+    const token = String(j.access_token);
+    const who = await identify(token);
+    if (!who) throw new Error("Bu girişte bir Instagram hesabı seçilmedi.");
+    const allow = await rpc<{ facility_id: string; slug: string } | null>("_ig_allowed", { p_ig: who.igId });
+    if (!allow) return page(false, `@${esc(who.username)} hesabının bu sisteme bağlanmasına izin verilmemiş.`);
+    await rpc("_ig_account_set", { p_ig: who.igId, p_fid: allow.facility_id, p_slug: allow.slug, p_username: who.username,
+      p_token: token, p_env_sig: "", p_refreshed: true, p_mode: who.mode });
+    const sub = who.mode === "fb" ? `/${who.igId}/subscribed_apps?subscribed_fields=messages` : "/me/subscribed_apps?subscribed_fields=messages";
+    let subOk = true;
+    await graph(sub, token, { method: "POST" }, who.mode).catch((e) => { subOk = false; log("abonelik:", e.message); });
+    return page(true, `@${esc(who.username)} hesabı Labella asistanına bağlandı.${subOk ? "" : " (Mesaj bildirimi aboneliği webhook kurulunca tamamlanacak.)"} Bu pencereyi kapatabilirsiniz.`);
+  } catch (e) {
+    log("bağlantı hatası:", e instanceof Error ? e.message : e);
+    return page(false, "Meta ile bağlantı kurulamadı: " + esc(e instanceof Error ? e.message : String(e)));
+  }
+}
+
 async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
+  if (req.method === "GET" && url.pathname.endsWith("/baglan")) return await connectCallback(url);
   if (req.method === "GET") {
     // Meta webhook doğrulaması
     if (url.searchParams.get("hub.mode") === "subscribe" && VERIFY_TOKEN && url.searchParams.get("hub.verify_token") === VERIFY_TOKEN) {

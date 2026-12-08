@@ -21,6 +21,14 @@ create table if not exists public.ig_accounts (
 alter table public.ig_accounts add column if not exists mode      text not null default 'ig';  -- ig | fb (Unified login)
 alter table public.ig_accounts add column if not exists alert_day date;
 
+-- Sisteme bağlanmasına izin verilen Instagram hesapları (Meta girişiyle bağlanırken kontrol edilir)
+create table if not exists public.ig_allowed (
+  ig_id       text primary key,
+  facility_id uuid not null,
+  slug        text not null default ''
+);
+alter table public.ig_allowed enable row level security;
+
 -- Her müşteriyle konuşma
 create table if not exists public.ig_threads (
   ig_id        text not null,
@@ -198,6 +206,11 @@ begin
   perform public._push_kick();
 end $$;
 
+create or replace function public._ig_allowed(p_ig text)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('facility_id', facility_id, 'slug', slug) from public.ig_allowed where ig_id = p_ig
+$$;
+
 -- 90 günden eski mesajlar silinir (kişisel veriyi gereğinden uzun tutmamak için)
 create or replace function public._ig_cleanup()
 returns int language plpgsql security definer set search_path = public as $$
@@ -215,7 +228,7 @@ begin
   foreach fn in array array['_ig_cfg(uuid)', '_ig_incoming(text,text,uuid,text,text)', '_ig_set_username(text,text,text)',
     '_ig_claim(text,text,bigint,int)', '_ig_sent(text,text,text,text)', '_ig_release(text,text)', '_ig_mine(text)',
     '_ig_human(text,text,uuid,text,text,int)', '_ig_handoff(text,text,int,text)', '_ig_lead(text,text,text)',
-    '_ig_account(text)', '_ig_account_any()', '_ig_account_set(text,uuid,text,text,text,text,boolean,text)', '_ig_alert(text,text)', '_ig_cleanup()']
+    '_ig_account(text)', '_ig_account_any()', '_ig_account_set(text,uuid,text,text,text,text,boolean,text)', '_ig_alert(text,text)', '_ig_allowed(text)', '_ig_cleanup()']
   loop
     execute format('revoke execute on function public.%s from public, anon, authenticated', fn);
     execute format('grant execute on function public.%s to service_role', fn);
