@@ -131,6 +131,14 @@ create or replace function public._ig_mine(p_mid text)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.ig_messages where mid = p_mid and role = 'bot')
 $$;
+-- Meta'nın yeni sisteminde gönderim cevabındaki numara ile echo numarası farklı olabiliyor:
+-- aynı konuşmada son 3 dakikada aynı metni bot gönderdiyse echo bizimdir.
+create or replace function public._ig_mine2(p_ig text, p_user text, p_mid text, p_text text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.ig_messages where mid = p_mid and role = 'bot')
+      or exists (select 1 from public.ig_messages m where m.ig_id = p_ig and m.user_id = p_user and m.role = 'bot'
+                  and m.at > now() - interval '3 minutes' and btrim(m.text) = btrim(coalesce(p_text, '')))
+$$;
 
 create or replace function public._ig_human(p_ig text, p_user text, p_fid uuid, p_mid text, p_text text, p_hours int)
 returns void language plpgsql security definer set search_path = public as $$
@@ -226,7 +234,7 @@ do $$
 declare fn text;
 begin
   foreach fn in array array['_ig_cfg(uuid)', '_ig_incoming(text,text,uuid,text,text)', '_ig_set_username(text,text,text)',
-    '_ig_claim(text,text,bigint,int)', '_ig_sent(text,text,text,text)', '_ig_release(text,text)', '_ig_mine(text)',
+    '_ig_claim(text,text,bigint,int)', '_ig_sent(text,text,text,text)', '_ig_release(text,text)', '_ig_mine(text)', '_ig_mine2(text,text,text,text)',
     '_ig_human(text,text,uuid,text,text,int)', '_ig_handoff(text,text,int,text)', '_ig_lead(text,text,text)',
     '_ig_account(text)', '_ig_account_any()', '_ig_account_set(text,uuid,text,text,text,text,boolean,text)', '_ig_alert(text,text)', '_ig_allowed(text)', '_ig_cleanup()']
   loop

@@ -583,7 +583,7 @@ async function handleIncoming(ev: Ev) {
   if (ev.echo) {
     // Bizim gönderdiğimiz mi, işletme sahibinin elle yazdığı mı? (gönderim kaydı birkaç saniye gecikebilir)
     for (let i = 0; i < 4; i++) {
-      if (await rpc<boolean>("_ig_mine", { p_mid: ev.mid })) return;
+      if (await rpc<boolean>("_ig_mine2", { p_ig: a.ig_id, p_user: ev.userId, p_mid: ev.mid, p_text: ev.text })) return;
       await sleep(ECHO_WAIT_MS);
     }
     const cfg = await rpc<any>("_ig_cfg", { p_fid: a.facility_id });
