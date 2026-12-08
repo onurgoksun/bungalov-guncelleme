@@ -63,9 +63,11 @@ create table if not exists public.ig_messages (
   text     text not null default '',
   at       timestamptz not null default now()
 );
+alter table public.ig_messages add column if not exists sys boolean not null default false;  -- sistem mesajı (ör. /reset onayı): sohbete sayılmaz
 create unique index if not exists ig_messages_mid on public.ig_messages (mid) where mid is not null;
 create index if not exists ig_messages_thread on public.ig_messages (ig_id, user_id, id desc);
 
+alter table public.ig_threads add column if not exists name text not null default '';  -- Instagram profil adı (hitap için)
 alter table public.ig_accounts enable row level security;
 alter table public.ig_threads  enable row level security;
 alter table public.ig_messages enable row level security;
@@ -115,12 +117,38 @@ begin
   update public.ig_threads set lock_until = now() + interval '90 seconds', replies_day = v_today, replies_n = t.replies_n
    where ig_id = p_ig and user_id = p_user;
   return jsonb_build_object(
-    'ok', true, 'username', t.username, 'handed', t.handed,
-    'first', not exists (select 1 from public.ig_messages m where m.ig_id = p_ig and m.user_id = p_user and m.role = 'bot'),
+    'ok', true, 'username', t.username, 'name', t.name, 'handed', t.handed,
+    'first', not exists (select 1 from public.ig_messages m where m.ig_id = p_ig and m.user_id = p_user and m.role = 'bot' and not m.sys),
     'history', coalesce((select jsonb_agg(jsonb_build_object('role', h.role, 'text', h.text, 'at', h.at) order by h.id)
-                           from (select * from public.ig_messages m where m.ig_id = p_ig and m.user_id = p_user
+                           from (select * from public.ig_messages m where m.ig_id = p_ig and m.user_id = p_user and not m.sys
                                   order by m.id desc limit 30) h), '[]'::jsonb));
 end $$;
+
+create or replace function public._ig_set_profile(p_ig text, p_user text, p_username text, p_name text)
+returns void language sql security definer set search_path = public as $$
+  update public.ig_threads set username = case when coalesce(p_username, '') <> '' then left(p_username, 60) else username end,
+         name = case when coalesce(p_name, '') <> '' then left(p_name, 80) else name end
+   where ig_id = p_ig and user_id = p_user
+$$;
+
+create or replace function public._ig_thread(p_ig text, p_user text)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select to_jsonb(t) - 'facility_id' from public.ig_threads t where t.ig_id = p_ig and t.user_id = p_user
+$$;
+
+-- Test hesapları için: konuşmayı tamamen sıfırlar (bot "hiç konuşmamışız" gibi davranır)
+create or replace function public._ig_reset(p_ig text, p_user text)
+returns void language sql security definer set search_path = public as $$
+  delete from public.ig_messages where ig_id = p_ig and user_id = p_user;
+  update public.ig_threads set paused_until = null, handed = false, lock_until = null, replies_n = 0, lead_day = null
+   where ig_id = p_ig and user_id = p_user;
+$$;
+
+create or replace function public._ig_sent_sys(p_ig text, p_user text, p_mid text, p_text text)
+returns void language sql security definer set search_path = public as $$
+  insert into public.ig_messages (ig_id, user_id, mid, role, text, sys) values (p_ig, p_user, nullif(p_mid, ''), 'bot', left(p_text, 4000), true)
+  on conflict (mid) where mid is not null do nothing;
+$$;
 
 -- Gönderilen bot cevabını kaydeder (mid, işletmenin kendi elle yazdıklarından ayırt etmek için gerekir)
 create or replace function public._ig_sent(p_ig text, p_user text, p_mid text, p_text text)
@@ -250,7 +278,7 @@ do $$
 declare fn text;
 begin
   foreach fn in array array['_ig_cfg(uuid)', '_ig_incoming(text,text,uuid,text,text)', '_ig_set_username(text,text,text)',
-    '_ig_claim(text,text,bigint,int)', '_ig_sent(text,text,text,text)', '_ig_release(text,text)', '_ig_mine(text)', '_ig_mine2(text,text,text,text)',
+    '_ig_claim(text,text,bigint,int)', '_ig_sent(text,text,text,text)', '_ig_release(text,text)', '_ig_mine(text)', '_ig_mine2(text,text,text,text)', '_ig_set_profile(text,text,text,text)', '_ig_thread(text,text)', '_ig_reset(text,text)', '_ig_sent_sys(text,text,text,text)',
     '_ig_human(text,text,uuid,text,text,int)', '_ig_handoff(text,text,int,text)', '_ig_lead(text,text,text)',
     '_ig_account(text)', '_ig_account_any()', '_ig_account_set(text,uuid,text,text,text,text,boolean,text)', '_ig_alert(text,text)', '_ig_allowed(text)', '_ig_hist_put(text,timestamptz,jsonb)', '_ig_cleanup()']
   loop

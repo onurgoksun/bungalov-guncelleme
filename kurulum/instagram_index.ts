@@ -343,7 +343,7 @@ function splitText(t: string, max: number): string[] {
 }
 
 // ---------------------------------------------------------------- araçlar: müsaitlik, doluluk, devret
-type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string };
+type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string };
 
 function bookingLink(ci: string, co: string, units: number, guests: number) {
   const p = new URLSearchParams({ t: SLUG, ci, co });
@@ -370,6 +370,16 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
   const note = guests > units * 5 ? `Bir bungalovda en fazla 5 kişi kalabiliyor; ${guests} kişi için en az ${Math.ceil(guests / 5)} bungalov gerekir.` : undefined;
   const p = new Pricing(f);
   const price = (list: number[]) => list.reduce((t, bid) => t + p.total(bid, ci, co), 0);
+  const priceOff = ctx.cfg?.fiyat === false;
+  if (free.length >= units && priceOff) {
+    // Fiyatlar güncellenene kadar fiyat söylenmez: müsaitlik + rezervasyon sayfası + WhatsApp, işletmeye bildirim
+    bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""}${guests ? " · " + guests + " kişi" : ""} · fiyat bekliyor` }));
+    return {
+      musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, bos_bungalov: free.length, kisi_notu: note,
+      fiyat: "GİZLİ — fiyat söyleme. Güncel fiyat için rezervasyon sayfasını ve WhatsApp'ı öner; işletme sahibinin fiyatı kısa sürede ileteceğini söyle.",
+      rezervasyon_linki: f.on ? bookingLink(ci, co, units, guests) : null, whatsapp: "wa.me/" + waNumber(ctx.cfg),
+    };
+  }
   if (free.length >= units) {
     const pick = [...free].sort((x, y) => p.total(x, ci, co) - p.total(y, ci, co)).slice(0, units);
     const total = price(pick);
@@ -400,7 +410,7 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
     if (fr.length >= units) {
       const pick = [...fr].sort((x, y) => p.total(x, a, b) - p.total(y, a, b)).slice(0, units);
       const t = pick.reduce((s, bid) => s + p.total(bid, a, b), 0);
-      alts.push({ giris: pretty(a), cikis: pretty(b), toplam: t > 0 ? tl(t) : "fiyatı işletme bildirecek", bos: fr.length });
+      alts.push({ giris: pretty(a), cikis: pretty(b), toplam: priceOff ? undefined : (t > 0 ? tl(t) : "fiyatı işletme bildirecek"), bos: fr.length });
       if (alts.length >= 3) break;
     }
   }
@@ -503,7 +513,8 @@ AMAÇ
 
 KURALLAR
 - Sadece aşağıdaki BİLGİ bölümüne ve araçların sonuçlarına dayan. Bilgide olmayan bir şeyi asla uydurma (fiyat, kural, hizmet, mesafe, kampanya). Bilmiyorsan "işletme sahibimize sorup size dönelim" de ve devret aracını sustur=false ile kullan.
-- Fiyat ya da müsaitlik söylemeden önce mutlaka musaitlik aracını çağır. Fiyatı aracın verdiği gibi söyle, kendin hesaplama, indirim teklif etme.
+- Fiyat ya da müsaitlik söylemeden önce mutlaka musaitlik aracını çağır. Fiyatı aracın verdiği gibi söyle, kendin hesaplama, indirim teklif etme. Araç fiyatı "GİZLİ" diye dönerse hiçbir şekilde rakam söyleme (bilgide ya da konuşmada geçen eski fiyatları da tekrarlama); güncel fiyat için rezervasyon sayfası linkini ve WhatsApp'ı ver, işletme sahibinin fiyatı kısa sürede ileteceğini söyle.
+- Hitap: Müşterinin adı biliniyorsa ilk adıyla "Ayşe Hanım", "Mehmet Bey" şeklinde hitap et (her cümlede değil, doğal aralıklarla). Adın kadın mı erkek adı mı olduğundan emin değilsen ya da ad belli değilse "efendim" de. Instagram kullanıcı adını (ör. ayse_k34) isim olarak kullanma. Müşteri kendi adını yazarsa onu kullan.
 - Müşteri tarih söylediğinde (ör. "bu hafta sonu", "15-17 ocak", "yılbaşı") tarihleri yorumla ve aracı çağır. Hafta sonu genelde Cuma girişi Pazar çıkışı demektir; emin değilsen kısa bir soruyla netleştir. Gece sayısını giriş-çıkış tarihine göre hesapla.
 - Müsaitse: toplam fiyatı, gece sayısını ve (varsa) kaporayı söyle, rezervasyon bağlantısını aynen paylaş, alternatif olarak WhatsApp numarasını ver. Doluysa özür dileyip aracın önerdiği alternatif tarihleri sun.
 - Kart bilgisi, kimlik numarası gibi bilgileri DM'den isteme, kabul etme; ödeme yalnızca güvenli rezervasyon sayfasından yapılır. IBAN paylaşma.
@@ -516,6 +527,8 @@ KURALLAR
 Yaklaşan hafta sonları:
 ${upcomingWeekends()}
 
+MÜŞTERİ: ${ctx.name ? "Instagram profilindeki adı: " + ctx.name : "adı bilinmiyor"}${ctx.username ? " (kullanıcı adı @" + ctx.username + ")" : ""}
+${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor. Fiyat sorulursa rakam söyleme; tarihleri sorup müsaitliğe bak, güncel fiyat için rezervasyon sayfası linkini ve WhatsApp'ı ver.\n" : ""}
 TESİS: ${name} · ${total || 5} bungalov · en az ${Math.max(1, Number(f.pay?.min_nights) || 1)} gece
 WhatsApp: wa.me/${waNumber(ctx.cfg)}
 ${first ? "\nBu müşteriyle ilk konuşman: cevabının başında kendini kısaca \"" + name + "'un dijital asistanı\" olarak tanıt ve istediği an işletme sahibimizle de görüşebileceğini belirt." : ""}
@@ -572,6 +585,19 @@ async function askAI(ctx: Ctx, history: any[], first: boolean): Promise<string> 
 }
 
 // ---------------------------------------------------------------- mesaj işleme
+// Müşterinin Instagram adını ve kullanıcı adını alır (hitap için)
+async function fetchProfile(a: Account, userId: string) {
+  for (const fields of ["name,username", "username", "name"]) {
+    try {
+      const u = await graph(`/${userId}?fields=${fields}`, a.token, {}, a.mode);
+      if (u.name || u.username) {
+        await rpc("_ig_set_profile", { p_ig: a.ig_id, p_user: userId, p_username: String(u.username ?? ""), p_name: String(u.name ?? "") });
+        return;
+      }
+    } catch (e) { log("profil (" + fields + "):", e instanceof Error ? e.message : e); }
+  }
+}
+
 type Ev = { igId: string; userId: string; mid: string; text: string; echo: boolean; kind: "text" | "media" | "other" };
 
 function parseEvents(body: any): Ev[] {
@@ -624,11 +650,19 @@ async function handleIncoming(ev: Ev) {
   if (ev.text.startsWith("[müşteri hikâyesinde bizi etiketledi]")) return;  // etiketlere cevap verilmez
   const cfg = await rpc<any>("_ig_cfg", { p_fid: a.facility_id });
   if (!cfg?.on || !AI_KEY) return;  // asistan kapalı: mesaj sadece kaydedilir
-  if (inc.new_thread) {
-    graph(`/${ev.userId}?fields=username,name`, a.token, {}, a.mode)
-      .then((u) => rpc("_ig_set_username", { p_ig: a.ig_id, p_user: ev.userId, p_name: String(u.username ?? u.name ?? "") }))
-      .catch(() => {});
+  const th = await rpc<any>("_ig_thread", { p_ig: a.ig_id, p_user: ev.userId }).catch(() => null);
+  // Test hesapları: "/reset" sohbeti sıfırlar
+  if (ev.text.trim().toLowerCase() === "/reset") {
+    const testers: string[] = (Array.isArray(cfg.test_hesaplar) ? cfg.test_hesaplar : []).map((x: any) => String(x).toLowerCase().replace(/^@/, ""));
+    if (th?.username && testers.includes(String(th.username).toLowerCase())) {
+      await rpc("_ig_reset", { p_ig: a.ig_id, p_user: ev.userId });
+      const msg = "🔄 Sohbet sıfırlandı (test). Şimdi yeni bir müşteri gibi yazabilirsiniz.";
+      const [mid] = await sendText(a, ev.userId, msg).catch(() => [""]);
+      await rpc("_ig_sent_sys", { p_ig: a.ig_id, p_user: ev.userId, p_mid: mid, p_text: msg });
+      return;
+    }
   }
+  if (!th?.name || !th?.username) bg(fetchProfile(a, ev.userId));
   await senderAction(a, ev.userId, "mark_seen");
   await sleep(WAIT_MS);
   const claim = await rpc<any>("_ig_claim", { p_ig: a.ig_id, p_user: ev.userId, p_after: inc.id, p_max: MAX_PER_DAY });
@@ -639,7 +673,7 @@ async function handleIncoming(ev: Ev) {
   try {
     await senderAction(a, ev.userId, "typing_on");
     const fac = await rpc<any>("_pay_data", { p_slug: a.slug || SLUG }).catch(() => null);
-    const ctx: Ctx = { a, userId: ev.userId, fac, cfg, username: claim.username ?? "" };
+    const ctx: Ctx = { a, userId: ev.userId, fac, cfg, username: claim.username ?? "", name: claim.name ?? "" };
     let reply = "";
     try {
       reply = await askAI(ctx, claim.history ?? [], !!claim.first);
