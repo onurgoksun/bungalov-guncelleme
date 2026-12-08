@@ -289,28 +289,30 @@ async function maintenance() {
 }
 
 // ---------------------------------------------------------------- geçmiş konuşmalar (bilgi kutusunu doldurmak için)
-// Son N günün DM konuşmalarını Meta'dan okur; kullanıcı adları çıkarılır (yalnızca kim yazdı: işletme / müşteri).
-async function history(days: number) {
+// Son N günün DM konuşmalarını Meta'dan sayfa sayfa okuyup ig_history tablosuna yazar (arka planda).
+// Kullanıcı adları saklanmaz; yalnızca kim yazdı (i = işletme, m = müşteri), zaman ve metin. Kayıtlar 7 gün sonra silinir.
+async function historyJob(days: number) {
   const a = await rpc<Account | null>("_ig_account_any", {});
   if (!a?.token) throw new Error("Instagram hesabı bağlı değil");
   const since = Date.now() - Math.min(90, Math.max(1, days)) * 86400_000;
   const base = a.mode === "fb" ? `/${a.ig_id}/conversations` : "/me/conversations";
-  let path: string | null = `${base}?platform=instagram&limit=25&fields=updated_time,messages.limit(40){message,from,created_time}`;
-  const out: { t: string; m: { k: "i" | "m"; d: string; x: string }[] }[] = [];
-  for (let page = 0; path && page < 20; page++) {
-    const j: any = path.startsWith("http") ? await (await fetch(path, { headers: { Authorization: "Bearer " + a.token }, signal: AbortSignal.timeout(20000) })).json()
-      : await graph(path, a.token, {}, a.mode);
-    if (j.error) throw new Error("Instagram: " + j.error.message);
+  let url: string | null = HOST[a.mode] + "/" + VER + `${base}?platform=instagram&limit=10&fields=updated_time,messages.limit(25){message,from,created_time}`;
+  let pages = 0, convs = 0;
+  while (url && pages < 40) {
+    pages++;
+    const r = await fetch(url, { headers: { Authorization: "Bearer " + a.token }, signal: AbortSignal.timeout(25000) });
+    const j: any = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error("Instagram: " + (j.error?.message ?? "HTTP " + r.status));
     let older = false;
     for (const c of j.data ?? []) {
       if (Date.parse(c.updated_time) < since) { older = true; continue; }
-      const msgs = (c.messages?.data ?? []).filter((x: any) => x.message && Date.parse(x.created_time) >= since).reverse()
-        .map((x: any) => ({ k: String(x.from?.id) === a.ig_id || x.from?.username === a.username ? "i" as const : "m" as const, d: String(x.created_time).slice(0, 16), x: String(x.message).slice(0, 600) }));
-      if (msgs.length) out.push({ t: String(c.updated_time).slice(0, 10), m: msgs });
+      const msgs = (c.messages?.data ?? []).filter((x: any) => x.message).reverse()
+        .map((x: any) => ({ k: String(x.from?.id) === a.ig_id || x.from?.username === a.username ? "i" : "m", d: String(x.created_time).slice(0, 16), x: String(x.message).slice(0, 600) }));
+      if (msgs.length) { await rpc("_ig_hist_put", { p_conv: String(c.id ?? c.updated_time), p_updated: c.updated_time, p_msgs: msgs }); convs++; }
     }
-    path = older ? null : (j.paging?.next ?? null);
+    url = older ? null : (j.paging?.next ?? null);
   }
-  return { gun: days, konusma: out.length, mesaj: out.reduce((n, c) => n + c.m.length, 0), konusmalar: out };
+  log("geçmiş tamam:", pages, "sayfa,", convs, "konuşma");
 }
 
 // ---------------------------------------------------------------- Instagram'a mesaj
@@ -723,11 +725,8 @@ async function handler(req: Request): Promise<Response> {
   let b: any = {};
   try { b = JSON.parse(raw); } catch { /* */ }
   if (b.action === "gecmis" && (await rpc<boolean>("_cron_ok", { p_secret: String(b.secret ?? "") }).catch(() => false))) {
-    try {
-      return Response.json(await history(Number(b.gun) || 30));
-    } catch (e) {
-      return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
-    }
+    bg(historyJob(Number(b.gun) || 30));
+    return Response.json({ basladi: true });
   }
   if (b.action === "bakim" && (await rpc<boolean>("_cron_ok", { p_secret: String(b.secret ?? "") }).catch(() => false))) {
     try {

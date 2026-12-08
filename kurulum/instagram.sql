@@ -29,6 +29,15 @@ create table if not exists public.ig_allowed (
 );
 alter table public.ig_allowed enable row level security;
 
+-- Geçmiş konuşmalar (yalnızca bilgi kutusunu doldurmak için; 7 gün sonra silinir, kullanıcı adı yok)
+create table if not exists public.ig_history (
+  conv_id    text primary key,
+  updated    timestamptz,
+  msgs       jsonb not null default '[]',
+  fetched_at timestamptz not null default now()
+);
+alter table public.ig_history enable row level security;
+
 -- Her müşteriyle konuşma
 create table if not exists public.ig_threads (
   ig_id        text not null,
@@ -214,6 +223,12 @@ begin
   perform public._push_kick();
 end $$;
 
+create or replace function public._ig_hist_put(p_conv text, p_updated timestamptz, p_msgs jsonb)
+returns void language sql security definer set search_path = public as $$
+  insert into public.ig_history (conv_id, updated, msgs) values (p_conv, p_updated, coalesce(p_msgs, '[]'))
+  on conflict (conv_id) do update set updated = excluded.updated, msgs = excluded.msgs, fetched_at = now()
+$$;
+
 create or replace function public._ig_allowed(p_ig text)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object('facility_id', facility_id, 'slug', slug) from public.ig_allowed where ig_id = p_ig
@@ -227,6 +242,7 @@ begin
   delete from public.ig_messages where at < now() - interval '90 days';
   get diagnostics n = row_count;
   delete from public.ig_threads t where t.last_at < now() - interval '90 days';
+  delete from public.ig_history where fetched_at < now() - interval '7 days';
   return n;
 end $$;
 
@@ -236,7 +252,7 @@ begin
   foreach fn in array array['_ig_cfg(uuid)', '_ig_incoming(text,text,uuid,text,text)', '_ig_set_username(text,text,text)',
     '_ig_claim(text,text,bigint,int)', '_ig_sent(text,text,text,text)', '_ig_release(text,text)', '_ig_mine(text)', '_ig_mine2(text,text,text,text)',
     '_ig_human(text,text,uuid,text,text,int)', '_ig_handoff(text,text,int,text)', '_ig_lead(text,text,text)',
-    '_ig_account(text)', '_ig_account_any()', '_ig_account_set(text,uuid,text,text,text,text,boolean,text)', '_ig_alert(text,text)', '_ig_allowed(text)', '_ig_cleanup()']
+    '_ig_account(text)', '_ig_account_any()', '_ig_account_set(text,uuid,text,text,text,text,boolean,text)', '_ig_alert(text,text)', '_ig_allowed(text)', '_ig_hist_put(text,timestamptz,jsonb)', '_ig_cleanup()']
   loop
     execute format('revoke execute on function public.%s from public, anon, authenticated', fn);
     execute format('grant execute on function public.%s to service_role', fn);
