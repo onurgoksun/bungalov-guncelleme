@@ -1,19 +1,20 @@
 {
- "build": 93,
- "version": "4.37",
+ "build": 94,
+ "version": "4.38",
  "notes": [
-  "Yeni: Bilge, uygulamanın içindeki danışman baykuş. Köşedeki baykuşa dokunun; rezervasyonlara, doluluğa, fiyatlara ve gelir-gidere bakıp sorularınızı cevaplar, öneriler verir",
-  "Bilge her gün ilk açılışta günün özetini söyler (kaç giriş, kaç çıkış, bekleyen talepler)"
+  "Hesap artık Muhasebe: Gelir - Gider ve Fiyatlar aynı sayfada, üstteki sekmeden geçilir",
+  "Piyasa (rakip fiyatları) bölümü kaldırıldı",
+  "Her rezervasyonun nereden geldiği görünür: Uygulama, Web sitesi ya da Airbnb (Takvim, Misafirler ve Muhasebe'de); Misafirler listesinde Airbnb rezervasyonları da var"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_93_windows.pck",
-  "sha256": "3bd93c32dedc4e3be5e85b5aaa51aabc9fd2048f578b1364b8535920feab4e31",
-  "size": 4272016
+  "file": "paketler/bungalov_94_windows.pck",
+  "sha256": "fba5888a5b275d77611ad22e08242a1d9d162cce58c7c46780efe1498b51a809",
+  "size": 4233840
  },
  "android": {
-  "file": "paketler/bungalov_93_android.pck",
-  "sha256": "3bd93c32dedc4e3be5e85b5aaa51aabc9fd2048f578b1364b8535920feab4e31",
-  "size": 4272016
+  "file": "paketler/bungalov_94_android.pck",
+  "sha256": "fba5888a5b275d77611ad22e08242a1d9d162cce58c7c46780efe1498b51a809",
+  "size": 4233840
  }
 }
