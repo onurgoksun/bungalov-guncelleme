@@ -442,6 +442,15 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
   const p = new Pricing(f);
   const price = (list: number[]) => list.reduce((t, bid) => t + p.total(bid, ci, co), 0);
   const priceOff = ctx.cfg?.fiyat === false;
+  if (free.length >= units && priceOff && !guests) {
+    // Kişi sayısı bilinmeden WhatsApp bağlantısı verilmez: önce sor
+    const d0 = (d: string) => trDate(d).replace(/ \d{4}$/, "");
+    return {
+      musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, kisi_bilinmiyor: true,
+      nasil_yaz: "Kişi sayısı henüz belli değil, WhatsApp bağlantısı VERME. Sadece şu kalıbı yaz ([HİTAP] kuralı aynı: sohbet sürüyorsa merhaba deme), başka bir şey ekleme. Müşteri kişi sayısını yazınca musaitlik aracını kisi ile yeniden çağır.",
+      hazir_cevap: `[HİTAP], ${d0(ci)} giriş, ${d0(co)} çıkış (${n} gece) tarihlerinde müsaitliğimiz var. Kaç kişi olacaksınız?`,
+    };
+  }
   if (free.length >= units && priceOff) {
     // Fiyatlar güncellenene kadar fiyat söylenmez: müsaitlik + rezervasyon sayfası + WhatsApp, işletmeye bildirim
     if (!ctx.dry) bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""}${guests ? " · " + guests + " kişi" : ""} · fiyat bekliyor` }));
@@ -664,7 +673,7 @@ Yaklaşan hafta sonları:
 ${upcomingWeekends()}
 
 MÜŞTERİ: ${ctx.name ? "Instagram profilindeki adı: " + ctx.name : "adı bilinmiyor"}${ctx.username ? " (kullanıcı adı @" + ctx.username + ")" : ""}
-${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak; müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme. Müşteri senin önerdiğin tarihlerden birini seçerse (\"29 Aralık olsun\", \"onu alayım\", \"29 aralık hakkında alayım\") hangi aralığı kastettiğini önceki mesajından bul (ör. 29 Aralık giriş, 31 Aralık çıkış), musaitlik aracını onerilen_tarih=true ile çağır ve müsaitliği tekrar söylemeden doğrudan WhatsApp adımına geç. Müşteri birden fazla tarih sorarsa her tarih için musaitlik aracını çağır ama hepsine TEK mesajla ve TEK WhatsApp bağlantısıyla cevap ver (aracın son verdiği bağlantı hepsini içerir). Müşteri daha önce bir tarih için bağlantı aldıktan sonra \"bir de\", \"ayrıca\" diye EK bir tarih sorarsa önceki tarihi de musaitlik aracıyla yeniden kontrol et ki tek bağlantıda ikisi birlikte olsun; tarihi değiştiriyorsa (\"onun yerine\") sadece yeni tarihe bak.\n" : ""}
+${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak (kişi sayısını müşteri söylemediyse kisi alanını boş bırak, uydurma; araç önce kişi sayısını sordurur); müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme. Müşteri senin önerdiğin tarihlerden birini seçerse (\"29 Aralık olsun\", \"onu alayım\", \"29 aralık hakkında alayım\") hangi aralığı kastettiğini önceki mesajından bul (ör. 29 Aralık giriş, 31 Aralık çıkış), musaitlik aracını onerilen_tarih=true ile çağır ve müsaitliği tekrar söylemeden doğrudan WhatsApp adımına geç. Müşteri birden fazla tarih sorarsa her tarih için musaitlik aracını çağır ama hepsine TEK mesajla ve TEK WhatsApp bağlantısıyla cevap ver (aracın son verdiği bağlantı hepsini içerir). Müşteri daha önce bir tarih için bağlantı aldıktan sonra \"bir de\", \"ayrıca\" diye EK bir tarih sorarsa önceki tarihi de musaitlik aracıyla yeniden kontrol et ki tek bağlantıda ikisi birlikte olsun; tarihi değiştiriyorsa (\"onun yerine\") sadece yeni tarihe bak.\n" : ""}
 REZERVASYON SAYFASI: ${f.on && f.pay?.on ? "Sayfada müsait günler ve fiyat görünür; misafir kapora ya da tamamını kartla öder, ödeme yapılınca rezervasyon kesinleşir." : "Sayfada müsait günler görünür ve misafir talep bırakır; sayfada fiyat görünmez ve online ödeme yoktur. Fiyatı ve kapora bilgisini işletme sahibi WhatsApp'tan ya da buradan iletir; tarihler kapora ödenince kesinleşir."}
 TESİS: ${name} · ${total || 5} bungalov · en az ${Math.max(1, Number(f.pay?.min_nights) || 1)} gece
 WhatsApp: wa.me/${waNumber(ctx.cfg)}
