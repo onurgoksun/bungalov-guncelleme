@@ -409,7 +409,7 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
     if (!ctx.dry) bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""}${guests ? " · " + guests + " kişi" : ""} · fiyat bekliyor` }));
     return {
       musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, bos_bungalov: free.length, kisi_notu: note,
-      fiyat: "GİZLİ — rakam söyleme. Cevabın YALNIZCA hazir_cevap metni olsun: [HİTAP] yerine müşterinin hitabını yaz (ör. \"Merhabalar İclal Hanım\" ya da adı yoksa \"Merhabalar efendim\"), geri kalanını kelimesi kelimesine aynen yaz. Başka hiçbir şey ekleme (özellik, kahvaltı, havuz, açıklama, emoji yok). Müşteri aynı mesajda başka bir şey de sorduysa ona tek kısa cümleyle hazir_cevap'tan ÖNCE cevap ver.",
+      fiyat: "GİZLİ — rakam söyleme. Cevabın YALNIZCA hazir_cevap metni olsun: [HİTAP] yerine müşterinin hitabını yaz (ör. \"Merhabalar İclal Hanım\" ya da adı yoksa \"Merhabalar efendim\"), geri kalanını kelimesi kelimesine aynen yaz. Başka hiçbir şey ekleme (özellik, kahvaltı, havuz, açıklama, emoji yok). Müşteri aynı mesajda başka bir şey de sorduysa: mesaja yine [HİTAP] ile başla, hazir_cevap'taki iki cümleyi yaz, ek sorunun cevabını bunlardan sonra ve bağlantıdan önce tek kısa cümleyle ekle; bağlantı her zaman en sonda kalsın.",
       hazir_cevap: `[HİTAP], verdiğiniz tarihlerde müsaitliğimiz var. Fiyatlar dönemsel olarak değişiklik gösterebildiği için rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim.\n${waLink(ctx, ci, co, guests, units)}`,
     };
   }
