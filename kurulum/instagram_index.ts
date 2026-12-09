@@ -408,7 +408,7 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
     // Fiyatlar güncellenene kadar fiyat söylenmez: müsaitlik + rezervasyon sayfası + WhatsApp, işletmeye bildirim
     if (!ctx.dry) bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""}${guests ? " · " + guests + " kişi" : ""} · fiyat bekliyor` }));
     return {
-      musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, bos_bungalov: free.length, kisi_notu: note,
+      musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, kisi_notu: note,
       fiyat: "GİZLİ — rakam söyleme. Cevabın YALNIZCA hazir_cevap metni olsun: [HİTAP] yerine müşterinin hitabını yaz (ör. \"Merhabalar İclal Hanım\" ya da adı yoksa \"Merhabalar efendim\"), geri kalanını kelimesi kelimesine aynen yaz. Başka hiçbir şey ekleme (özellik, kahvaltı, havuz, açıklama, emoji yok). Müşteri aynı mesajda başka bir şey de sorduysa: mesaja yine [HİTAP] ile başla, hazir_cevap'taki iki cümleyi yaz, ek sorunun cevabını bunlardan sonra ve bağlantıdan önce tek kısa cümleyle ekle; bağlantı her zaman en sonda kalsın.",
       hazir_cevap: `[HİTAP], verdiğiniz tarihlerde müsaitliğimiz var. Fiyatlar dönemsel olarak değişiklik gösterebildiği için rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim.\n${waLink(ctx, ci, co, guests, units)}`,
     };
@@ -416,7 +416,7 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
   if (free.length >= units) {
     const pick = [...free].sort((x, y) => p.total(x, ci, co) - p.total(y, ci, co)).slice(0, units);
     const total = price(pick);
-    if (!(total > 0)) return { musait: true, bos_bungalov: free.length, fiyat_yok: true, not: "Bu tarihler için fiyat girilmemiş; fiyatı işletme bildirecek." };
+    if (!(total > 0)) return { musait: true, fiyat_yok: true, not: "Bu tarihler için fiyat girilmemiş; fiyatı işletme bildirecek." };
     const nights = p.quote(pick[0], ci, co).map((q: any, i: number) => {
       const sum = pick.reduce((t, bid) => t + p.quote(bid, ci, co)[i].final, 0);
       const ozel = p.specialOn(q.date).filter((s: any) => p.affectsPrice(s)).map((s: any) => s.name).join(", ");
@@ -427,7 +427,7 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
     const link = f.on ? bookingLink(ci, co, units, guests) : null;
     if (!ctx.dry) bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""} · ${tl(total)}` }));
     return {
-      musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, bos_bungalov: free.length,
+      musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units,
       toplam: tl(total), gece_gece: nights, kisi_notu: note,
       online_odeme: payOn, kapora: payOn ? `%${pct} = ${tl(Math.round(total * pct / 100))}` : undefined,
       iptal_kosulu: f.pay?.policy || undefined, rezervasyon_linki: link,
@@ -443,11 +443,12 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
     if (fr.length >= units) {
       const pick = [...fr].sort((x, y) => p.total(x, a, b) - p.total(y, a, b)).slice(0, units);
       const t = pick.reduce((s, bid) => s + p.total(bid, a, b), 0);
-      alts.push({ giris: pretty(a), cikis: pretty(b), toplam: priceOff ? undefined : (t > 0 ? tl(t) : "fiyatı işletme bildirecek"), bos: fr.length });
+      alts.push({ giris: pretty(a), cikis: pretty(b), gece: daysBetween(a, b), toplam: priceOff ? undefined : (t > 0 ? tl(t) : "fiyatı işletme bildirecek") });
       if (alts.length >= 3) break;
     }
   }
-  return { musait: false, bos_bungalov: free.length, istenen: units, kisi_notu: note, alternatifler: alts,
+  return { musait: false, istenen_bungalov: units, yeterli_bos_yok: free.length > 0 && free.length < units ? "İstenen sayıda bungalov boş değil" : undefined, kisi_notu: note, alternatifler: alts,
+    nasil_yaz: "Kısa yaz: istenen tarihin dolu olduğunu söyle, alternatifleri yalnızca tarih olarak (giriş-çıkış, gece sayısı) listele, KAÇ BUNGALOV BOŞ OLDUĞUNU ASLA SÖYLEME, sonunda bu tarihlerden biriyle ilgilenip ilgilenmediğini sor. Müşteri bir tarih seçmeden kendin tarih seçme.",
     ...(priceOff ? { fiyat: "GİZLİ — alternatifler için de fiyat söyleme. Müşteri bir alternatif tarihi seçerse o tarihler için musaitlik aracını yeniden çağır; WhatsApp bağlantısını o zaman ver." } : {}) };
 }
 
@@ -459,9 +460,8 @@ async function toolDoluluk(ctx: Ctx, inp: any) {
   const total = (f.bungalows ?? []).filter((b: any) => !b.archived).length;
   const rows = (await rpc<{ d: string; busy: number }[]>("_occupancy", { p_fid: f.fid, p_from: from, p_days: days })) ?? [];
   return {
-    toplam_bungalov: total,
-    not: "Her satır o gecenin boş bungalov sayısıdır (giriş günü gecesi). Kesin fiyat ve uygunluk için musaitlik aracını kullan.",
-    geceler: rows.map((r) => `${String(r.d).slice(0, 10)} ${GUNLER[weekday(String(r.d).slice(0, 10))].slice(0, 3)}: ${Math.max(0, total - r.busy)} boş`),
+    not: "Her satır o gecenin (giriş günü gecesi) müsait mi dolu mu olduğudur. Müşteriye kaç bungalov boş olduğunu söyleme. Kesin uygunluk için musaitlik aracını kullan.",
+    geceler: rows.map((r) => `${String(r.d).slice(0, 10)} ${GUNLER[weekday(String(r.d).slice(0, 10))].slice(0, 3)}: ${total - r.busy > 0 ? "müsait" : "dolu"}`),
   };
 }
 
@@ -582,7 +582,13 @@ KURALLAR
 - Fiyat ya da müsaitlik söylemeden önce mutlaka musaitlik aracını çağır. Fiyatı aracın verdiği gibi söyle, kendin hesaplama, indirim teklif etme. Araç fiyatı "GİZLİ" diye dönerse hiçbir şekilde rakam söyleme (bilgide ya da konuşmada geçen eski fiyatları da tekrarlama); aracın sonucundaki talimata uy.
 - Hitap: Müşterinin adı biliniyorsa ilk adıyla "Ayşe Hanım", "Mehmet Bey" şeklinde hitap et (her cümlede değil, doğal aralıklarla). Adın kadın mı erkek adı mı olduğundan emin değilsen ya da ad belli değilse "efendim" de. Instagram kullanıcı adını (ör. ayse_k34) isim olarak kullanma. Müşteri kendi adını yazarsa onu kullan.
 - Müşteri tarih söylediğinde (ör. "bu hafta sonu", "15-17 ocak", "yılbaşı") tarihleri yorumla ve aracı çağır. Hafta sonu genelde Cuma girişi Pazar çıkışı demektir; emin değilsen kısa bir soruyla netleştir. Gece sayısını giriş-çıkış tarihine göre hesapla.
-- Müsaitse: toplam fiyatı, gece sayısını ve (varsa) kaporayı söyle, rezervasyon bağlantısını aynen paylaş, alternatif olarak WhatsApp numarasını ver. Doluysa özür dileyip aracın önerdiği alternatif tarihleri sun.
+- Müsaitse: toplam fiyatı, gece sayısını ve (varsa) kaporayı söyle, rezervasyon bağlantısını aynen paylaş, alternatif olarak WhatsApp numarasını ver. Doluysa kısaca söyleyip aracın önerdiği alternatif tarihleri sun.
+- KAÇ BUNGALOV BOŞ YA DA DOLU OLDUĞUNU ASLA SÖYLEME (ticari bilgi). Sadece "müsait" / "dolu" de.
+- ADIM ADIM İLERLE: Önce tarihi (giriş-çıkış) ve kişi sayısını netleştir; netleşmeden fiyata, bağlantıya ya da başka konuya geçme. Her mesajda tek konu olsun.
+- Alternatif tarih önerdiysen ve müşteri hangisini istediğini söylemeden başka bir şey yazdıysa (ör. sadece kişi sayısı: "4 kız"), kendin tarih seçme; kısa ve net olarak önerdiğin tarihlerden biriyle ilgilenip ilgilenmediğini sor. Ör.: "Teşekkürler efendim. Yılbaşı gecesi maalesef dolu; 29-30 Aralık ya da 30-31 Aralık gecelerinden biri sizin için uygun olur mu?"
+- Tarihleri her zaman net yaz: "30 Aralık giriş, 31 Aralık çıkış (1 gece)" gibi. Tarihleri uzun metnin arasına gömme.
+- Müşteri sormadıkça tesis özelliklerini (havuz, jakuzi, metrekare vb.) anlatma.
+- Müşterinin kafası karışmış görünüyorsa (ör. "dolu diyor", "anlamadım"), tek kısa mesajla netleştir: hangi tarih dolu, hangi tarih müsait; sonra tek bir soru sor.
 - Kart bilgisi, kimlik numarası gibi bilgileri DM'den isteme, kabul etme; ödeme yalnızca güvenli rezervasyon sayfasından yapılır. IBAN paylaşma.
 - Müşteri açıkça gerçek biriyle konuşmak isterse, şikâyet ederse ya da mevcut bir rezervasyonla ilgili değişiklik/iptal/iade isterse: devret aracını sustur=true ile kullan. İndirim, pazarlık, sendika, özel organizasyon (evlilik teklifi, doğum günü), evcil hayvan, kapora gibi taleplerde sustur=false kullan; müşteriye işletme sahibinin en kısa sürede döneceğini söyle ve sohbete devam et. Bu sohbette aynı konuyu daha önce ilettiysen devret aracını tekrar çağırma ve bunu her cevapta yeniden hatırlatma.
 - Instagram DM üslubu: genelde 1-4 kısa cümle, düz metin. Markdown, yıldız, başlık kullanma. Emoji en fazla bir tane ve her mesajda değil. "Siz" diye hitap et, resmi ama sıcak ol.
