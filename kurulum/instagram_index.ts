@@ -365,7 +365,8 @@ function splitText(t: string, max: number): string[] {
 }
 
 // ---------------------------------------------------------------- araçlar: müsaitlik, doluluk, devret
-type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean };
+type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean; waRanges?: WaRange[] };
+type WaRange = { ci: string; co: string; guests: number; units: number };
 
 function bookingLink(ci: string, co: string, units: number, guests: number) {
   const p = new URLSearchParams({ t: SLUG, ci, co });
@@ -380,10 +381,47 @@ function trDate(s: string) {
   const [y, m, d] = s.split("-").map(Number);
   return `${d} ${AYLAR[m - 1]}${y !== Number(todayTR().slice(0, 4)) ? " " + y : ""}`;
 }
+// "2 Ocak - 3 Ocak 2027": yıl bir kez, sonda
+function trRange(ci: string, co: string) {
+  const a = trDate(ci), b = trDate(co);
+  return (ci.slice(0, 4) === co.slice(0, 4) ? a.replace(/ \d{4}$/, "") : a) + " - " + b;
+}
 function waLink(ctx: Ctx, ci: string, co: string, guests: number, units: number) {
+  return waLinkMulti(ctx, [{ ci, co, guests, units }]);
+}
+// Birden fazla tarih aralığı tek hazır mesajda: "29 Aralık - 31 Aralık ve 2 Ocak - 3 Ocak tarihlerinde 3 kişi …"
+function waLinkMulti(ctx: Ctx, rs: WaRange[]) {
   const name = ctx.fac?.name || "Labella Bungalov";
-  const text = `Merhaba ${name}, ${trDate(ci)} - ${trDate(co)} tarihleri arasında${guests ? " " + guests + " kişi" : ""}${units > 1 ? " (" + units + " bungalov)" : ""} konaklama yapmak istiyorum. Fiyat alabilir miyim?`;
+  const sameG = rs.every((r) => r.guests === rs[0].guests), sameU = rs.every((r) => r.units === rs[0].units);
+  const extra = (g: number, u: number) => `${g ? " " + g + " kişi" : ""}${u > 1 ? " (" + u + " bungalov)" : ""}`;
+  let text: string;
+  if (rs.length === 1) {
+    const r = rs[0];
+    text = `Merhaba ${name}, ${trRange(r.ci, r.co)} tarihleri arasında${extra(r.guests, r.units)} konaklama yapmak istiyorum. Fiyat alabilir miyim?`;
+  } else {
+    const inner = (g: number, u: number) => [g ? g + " kişi" : "", u > 1 ? u + " bungalov" : ""].filter(Boolean).join(", ");
+    const parts = rs.map((r) => `${trRange(r.ci, r.co)}${sameG && sameU || !inner(r.guests, r.units) ? "" : " (" + inner(r.guests, r.units) + ")"}`);
+    const list = parts.length === 2 ? parts.join(" ve ") : parts.slice(0, -1).join(", ") + " ve " + parts[parts.length - 1];
+    text = `Merhaba ${name}, ${list} tarihlerinde${sameG && sameU ? extra(rs[0].guests, rs[0].units) : ""} konaklama yapmak istiyorum. Fiyat alabilir miyim?`;
+  }
   return `https://wa.me/${waNumber(ctx.cfg)}?text=${encodeURIComponent(text)}`;
+}
+// Cevapta birden fazla WhatsApp bağlantısı olmasın: hepsini çıkarıp sorulan tüm müsait tarihleri içeren tek bağlantıyı en sona koy
+function mergeWaLinks(ctx: Ctx, text: string) {
+  const rs = ctx.waRanges ?? [];
+  if (!rs.length) return text;
+  const re = /https:\/\/wa\.me\/\d+\?text=\S+/g;
+  if (!re.test(text)) return text;
+  const seen = new Set<string>();
+  const combined = rs.length > 1 && text.includes("tarihlerinde müsaitliğimiz var");
+  const body = text.replace(re, "").split("\n").map((l) => l.trimEnd()).filter((l) => {
+    const k = l.trim();
+    if (!k) return true;
+    if (combined && k.includes("verdiğiniz tarihlerde müsaitliğimiz var")) return false;
+    if (seen.has(k)) return false;
+    seen.add(k); return true;
+  }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return body + "\n" + waLinkMulti(ctx, rs);
 }
 
 async function toolMusaitlik(ctx: Ctx, inp: any) {
@@ -407,6 +445,16 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
   if (free.length >= units && priceOff) {
     // Fiyatlar güncellenene kadar fiyat söylenmez: müsaitlik + rezervasyon sayfası + WhatsApp, işletmeye bildirim
     if (!ctx.dry) bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""}${guests ? " · " + guests + " kişi" : ""} · fiyat bekliyor` }));
+    const rs = (ctx.waRanges ??= []);
+    if (!rs.some((r) => r.ci === ci && r.co === co)) rs.push({ ci, co, guests, units });
+    if (rs.length > 1) {
+      return {
+        musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, kisi_notu: note,
+        birden_fazla_tarih: rs.map((r) => `${pretty(r.ci)} - ${pretty(r.co)}`),
+        fiyat: "GİZLİ — rakam söyleme. Müşteri birden fazla tarih sordu: hepsini TEK mesajda cevapla ve TEK WhatsApp bağlantısı ver (aşağıdaki bağlantı müsait olan bütün tarihleri içeriyor; önceki bağlantıyı tekrar yazma). Müsait olan tarihler için hazir_cevap'ı kullan ([HİTAP] kuralı aynı). Sorulan tarihlerden biri doluysa onu bağlantıdan önce tek kısa cümleyle söyle. Başka bir şey ekleme.",
+        hazir_cevap: `[HİTAP], ${rs.map((r) => trRange(r.ci, r.co)).join(" ve ")} tarihlerinde müsaitliğimiz var. Fiyatlar dönemsel olarak değişiklik gösterebildiği için rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim.\n${waLinkMulti(ctx, rs)}`,
+      };
+    }
     return {
       musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, kisi_notu: note,
       fiyat: "GİZLİ — rakam söyleme. Cevabın YALNIZCA hazir_cevap metni olsun: [HİTAP] yerine hitabı yaz: sohbetin ilk mesajıysa \"Merhabalar İclal Hanım\" (adı yoksa \"Merhabalar efendim\"), sohbet zaten sürüyorsa tekrar merhaba deme, sadece \"İclal Hanım\" ya da \"Efendim\" yaz, geri kalanını kelimesi kelimesine aynen yaz. Başka hiçbir şey ekleme (özellik, kahvaltı, havuz, açıklama, emoji yok). Müşteri aynı mesajda başka bir şey de sorduysa: mesaja yine [HİTAP] ile başla, hazir_cevap'taki iki cümleyi yaz, ek sorunun cevabını bunlardan sonra ve bağlantıdan önce tek kısa cümleyle ekle; bağlantı her zaman en sonda kalsın.",
@@ -609,7 +657,7 @@ Yaklaşan hafta sonları:
 ${upcomingWeekends()}
 
 MÜŞTERİ: ${ctx.name ? "Instagram profilindeki adı: " + ctx.name : "adı bilinmiyor"}${ctx.username ? " (kullanıcı adı @" + ctx.username + ")" : ""}
-${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak; müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme.\n" : ""}
+${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak; müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme. Müşteri birden fazla tarih sorarsa her tarih için musaitlik aracını çağır ama hepsine TEK mesajla ve TEK WhatsApp bağlantısıyla cevap ver (aracın son verdiği bağlantı hepsini içerir). Müşteri daha önce bir tarih için bağlantı aldıktan sonra \"bir de\", \"ayrıca\" diye EK bir tarih sorarsa önceki tarihi de musaitlik aracıyla yeniden kontrol et ki tek bağlantıda ikisi birlikte olsun; tarihi değiştiriyorsa (\"onun yerine\") sadece yeni tarihe bak.\n" : ""}
 REZERVASYON SAYFASI: ${f.on && f.pay?.on ? "Sayfada müsait günler ve fiyat görünür; misafir kapora ya da tamamını kartla öder, ödeme yapılınca rezervasyon kesinleşir." : "Sayfada müsait günler görünür ve misafir talep bırakır; sayfada fiyat görünmez ve online ödeme yoktur. Fiyatı ve kapora bilgisini işletme sahibi WhatsApp'tan ya da buradan iletir; tarihler kapora ödenince kesinleşir."}
 TESİS: ${name} · ${total || 5} bungalov · en az ${Math.max(1, Number(f.pay?.min_nights) || 1)} gece
 WhatsApp: wa.me/${waNumber(ctx.cfg)}
@@ -653,7 +701,7 @@ async function askAI(ctx: Ctx, history: any[], first: boolean): Promise<string> 
     const content = j.content ?? [];
     const uses = content.filter((c: any) => c.type === "tool_use");
     if (j.stop_reason !== "tool_use" || !uses.length) {
-      return content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
+      return mergeWaLinks(ctx, content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim());
     }
     messages.push({ role: "assistant", content });
     const results = [];
