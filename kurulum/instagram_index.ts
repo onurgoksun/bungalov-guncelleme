@@ -362,6 +362,17 @@ function bookingLink(ci: string, co: string, units: number, guests: number) {
 }
 function waNumber(cfg: any) { return String(cfg?.whatsapp || "905327222545").replace(/\D/g, ""); }
 
+// Müşterinin tek dokunuşla göndereceği hazır WhatsApp mesajı (tarihler ve kişi sayısı yazılı)
+function trDate(s: string) {
+  const [y, m, d] = s.split("-").map(Number);
+  return `${d} ${AYLAR[m - 1]}${y !== Number(todayTR().slice(0, 4)) ? " " + y : ""}`;
+}
+function waLink(ctx: Ctx, ci: string, co: string, guests: number, units: number) {
+  const name = ctx.fac?.name || "Labella Bungalov";
+  const text = `Merhaba ${name}, ${trDate(ci)} - ${trDate(co)} tarihleri arasında${guests ? " " + guests + " kişi" : ""}${units > 1 ? " (" + units + " bungalov)" : ""} konaklama yapmak istiyorum. Fiyat alabilir miyim?`;
+  return `https://wa.me/${waNumber(ctx.cfg)}?text=${encodeURIComponent(text)}`;
+}
+
 async function toolMusaitlik(ctx: Ctx, inp: any) {
   const ci = String(inp.giris ?? ""), co = String(inp.cikis ?? "");
   const units = Math.min(10, Math.max(1, Math.round(Number(inp.bungalov_sayisi) || 1)));
@@ -385,8 +396,9 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
     if (!ctx.dry) bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""}${guests ? " · " + guests + " kişi" : ""} · fiyat bekliyor` }));
     return {
       musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, bos_bungalov: free.length, kisi_notu: note,
-      fiyat: "GİZLİ — fiyat söyleme. Rezervasyon sayfasında fiyat görünmez: sayfadan talep bırakabileceğini ya da WhatsApp'tan yazabileceğini, işletme sahibinin fiyatı kısa sürede ileteceğini söyle.",
-      rezervasyon_linki: f.on ? bookingLink(ci, co, units, guests) : null, whatsapp: "wa.me/" + waNumber(ctx.cfg),
+      fiyat: "GİZLİ — rakam söyleme. Bu tarihlerde müsaitlik olduğunu ve rezervasyon oluşturulabileceğini söyle. Fiyatlarımız döneme göre değişiklik gösterdiği için mağduriyet yaşamaması adına tesisimizin rezervasyon sorumlusuna WhatsApp'tan ulaşabileceğini söyle; bağlantıya dokununca mesajın hazır yazılı açılacağını, sadece gönder'e basmasının yeterli olduğunu ekle. whatsapp_linki'ni mesajının EN SONUNDA, tek başına bir satırda, hiç değiştirmeden ver. Rezervasyon sayfası linki verme.",
+      whatsapp_linki: waLink(ctx, ci, co, guests, units),
+      kisi_bilinmiyor: guests ? undefined : "Kişi sayısı bilinmiyor; bağlantıdaki hazır mesajda kişi sayısı yazmayacak.",
     };
   }
   if (free.length >= units) {
@@ -423,7 +435,8 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
       if (alts.length >= 3) break;
     }
   }
-  return { musait: false, bos_bungalov: free.length, istenen: units, kisi_notu: note, alternatifler: alts, ...(priceOff ? { fiyat: "GİZLİ — alternatifler için de fiyat söyleme" } : {}) };
+  return { musait: false, bos_bungalov: free.length, istenen: units, kisi_notu: note, alternatifler: alts,
+    ...(priceOff ? { fiyat: "GİZLİ — alternatifler için de fiyat söyleme. Müşteri bir alternatif tarihi seçerse o tarihler için musaitlik aracını yeniden çağır; WhatsApp bağlantısını o zaman ver." } : {}) };
 }
 
 async function toolDoluluk(ctx: Ctx, inp: any) {
@@ -554,7 +567,7 @@ AMAÇ
 
 KURALLAR
 - Sadece aşağıdaki BİLGİ bölümüne ve araçların sonuçlarına dayan. Bilgide olmayan bir şeyi asla uydurma (fiyat, kural, hizmet, mesafe, kampanya). Bilmiyorsan "işletme sahibimize sorup size dönelim" de ve devret aracını sustur=false ile kullan.
-- Fiyat ya da müsaitlik söylemeden önce mutlaka musaitlik aracını çağır. Fiyatı aracın verdiği gibi söyle, kendin hesaplama, indirim teklif etme. Araç fiyatı "GİZLİ" diye dönerse hiçbir şekilde rakam söyleme (bilgide ya da konuşmada geçen eski fiyatları da tekrarlama); güncel fiyat için rezervasyon sayfası linkini ve WhatsApp'ı ver, işletme sahibinin fiyatı kısa sürede ileteceğini söyle.
+- Fiyat ya da müsaitlik söylemeden önce mutlaka musaitlik aracını çağır. Fiyatı aracın verdiği gibi söyle, kendin hesaplama, indirim teklif etme. Araç fiyatı "GİZLİ" diye dönerse hiçbir şekilde rakam söyleme (bilgide ya da konuşmada geçen eski fiyatları da tekrarlama); aracın sonucundaki talimata uy.
 - Hitap: Müşterinin adı biliniyorsa ilk adıyla "Ayşe Hanım", "Mehmet Bey" şeklinde hitap et (her cümlede değil, doğal aralıklarla). Adın kadın mı erkek adı mı olduğundan emin değilsen ya da ad belli değilse "efendim" de. Instagram kullanıcı adını (ör. ayse_k34) isim olarak kullanma. Müşteri kendi adını yazarsa onu kullan.
 - Müşteri tarih söylediğinde (ör. "bu hafta sonu", "15-17 ocak", "yılbaşı") tarihleri yorumla ve aracı çağır. Hafta sonu genelde Cuma girişi Pazar çıkışı demektir; emin değilsen kısa bir soruyla netleştir. Gece sayısını giriş-çıkış tarihine göre hesapla.
 - Müsaitse: toplam fiyatı, gece sayısını ve (varsa) kaporayı söyle, rezervasyon bağlantısını aynen paylaş, alternatif olarak WhatsApp numarasını ver. Doluysa özür dileyip aracın önerdiği alternatif tarihleri sun.
@@ -576,7 +589,7 @@ Yaklaşan hafta sonları:
 ${upcomingWeekends()}
 
 MÜŞTERİ: ${ctx.name ? "Instagram profilindeki adı: " + ctx.name : "adı bilinmiyor"}${ctx.username ? " (kullanıcı adı @" + ctx.username + ")" : ""}
-${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor. Fiyat sorulursa rakam söyleme; tarihleri sorup müsaitliğe bak, güncel fiyat için rezervasyon sayfası linkini ve WhatsApp'ı ver.\n" : ""}
+${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak; müsaitse aracın söylediği gibi rezervasyon oluşturulabileceğini, fiyatların döneme göre değiştiği için rezervasyon sorumlumuza WhatsApp'tan ulaşabileceğini söyle ve aracın verdiği whatsapp_linki'ni mesajın en sonunda tek başına bir satırda aynen paylaş.\n" : ""}
 REZERVASYON SAYFASI: ${f.on && f.pay?.on ? "Sayfada müsait günler ve fiyat görünür; misafir kapora ya da tamamını kartla öder, ödeme yapılınca rezervasyon kesinleşir." : "Sayfada müsait günler görünür ve misafir talep bırakır; sayfada fiyat görünmez ve online ödeme yoktur. Fiyatı ve kapora bilgisini işletme sahibi WhatsApp'tan ya da buradan iletir; tarihler kapora ödenince kesinleşir."}
 TESİS: ${name} · ${total || 5} bungalov · en az ${Math.max(1, Number(f.pay?.min_nights) || 1)} gece
 WhatsApp: wa.me/${waNumber(ctx.cfg)}
