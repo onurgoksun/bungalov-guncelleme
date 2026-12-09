@@ -29,11 +29,14 @@
     "*{box-sizing:border-box;font-family:Jost,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}",
     ".wrap{position:fixed;right:20px;bottom:20px;z-index:2147483000;display:flex;flex-direction:column;align-items:flex-end;gap:12px;pointer-events:none}",
     ".wrap>*{pointer-events:auto}",
-    ".fab{display:flex;align-items:center;gap:10px;height:54px;padding:0 20px 0 16px;border:0;background:#16130f;color:#f3ede3;cursor:pointer;font-size:14px;letter-spacing:.06em;text-transform:uppercase;box-shadow:0 10px 30px rgba(22,19,15,.28);transition:transform .25s cubic-bezier(.22,1,.36,1),background .2s}",
-    ".fab:hover{background:#1e1a15;transform:translateY(-2px)}",
+    ".fab{position:relative;display:flex;align-items:center;gap:10px;height:56px;padding:0 22px 0 18px;border:0;background:#c9786a;color:#fff;cursor:pointer;font-size:15px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;box-shadow:0 12px 32px rgba(176,96,79,.45);transition:transform .25s cubic-bezier(.22,1,.36,1),background .2s;animation:nudge 1s cubic-bezier(.22,1,.36,1) 3s 2}",
+    ".fab:hover{background:#b0604f;transform:translateY(-2px)}",
+    ".fab::after{content:'';position:absolute;inset:-6px;border:2px solid rgba(201,120,106,.55);animation:ring 2.4s ease-out 1.5s 3;opacity:0;pointer-events:none}",
+    "@keyframes ring{0%{opacity:.9;transform:scale(.92)}100%{opacity:0;transform:scale(1.18)}}",
+    "@keyframes nudge{0%,100%{transform:none}30%{transform:translateY(-6px)}60%{transform:translateY(0)}80%{transform:translateY(-2px)}}",
     ".fab svg{width:22px;height:22px;flex:none}",
-    ".fab .dot{width:8px;height:8px;border-radius:50%;background:#c9786a;margin-left:2px}",
-    ".fab .badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#c9786a;color:#fff;font-size:12px;line-height:20px;text-align:center;letter-spacing:0}",
+    ".fab .dot{width:9px;height:9px;border-radius:50%;background:#9be27a;margin-left:2px;box-shadow:0 0 0 3px rgba(155,226,122,.25)}",
+    ".fab .badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#16130f;color:#fff;font-size:12px;line-height:20px;text-align:center;letter-spacing:0}",
     ".teaser{position:relative;max-width:290px;background:#faf7f2;color:#1f1b16;border:1px solid #ddd3c3;padding:16px 36px 16px 18px;font-size:15px;line-height:1.45;box-shadow:0 12px 32px rgba(22,19,15,.16);cursor:pointer;animation:up .45s cubic-bezier(.22,1,.36,1)}",
     ".teaser b{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:19px;margin-bottom:4px}",
     ".teaser .x{position:absolute;top:6px;right:6px;width:28px;height:28px;border:0;background:none;color:#8c8477;font-size:20px;cursor:pointer}",
@@ -76,7 +79,7 @@
     ".send:hover{background:#b0604f}.send:disabled{background:#d9cfc0;cursor:default}.send svg{width:20px;height:20px}",
     ".note{font-size:11px;color:#8c8477;margin:4px 2px 0;letter-spacing:.01em}",
     ".err{align-self:center;font-size:13px;color:#b0604f;text-align:center;padding:4px 10px}",
-    "@media (max-width:640px){.wrap{right:14px;left:14px;align-items:flex-end}.fab{height:52px;padding:0 16px}.fab .lbl{display:none}",
+    "@media (max-width:640px){.wrap{right:14px;left:14px;align-items:flex-end}.fab{height:54px;padding:0 20px 0 16px;font-size:14px}",
     ".wrap.open{right:0;left:0;bottom:0!important;top:0}.wrap.open .fab,.wrap.open .teaser{display:none}",
     ".panel{position:fixed;inset:0;width:auto;height:auto;border:0;box-shadow:none;animation:none}",
     ".head{padding-top:max(18px,env(safe-area-inset-top))}.foot{padding-bottom:max(8px,env(safe-area-inset-bottom))}}"
@@ -104,7 +107,7 @@
           '<p class="note">Size yardımcı olabilmek için sohbet kaydedilir.</p></div>' +
       '</div>' +
       '<div class="teaser" hidden><button class="x" aria-label="Kapat">×</button><b>Merhabalar 🌿</b>Müsaitlik ya da bungalovlarımız hakkında sorunuz varsa buradan yazabilirsiniz.</div>' +
-      '<button class="fab" aria-label="Canlı sohbeti aç">' + ICON.chat + '<span class="lbl">Bize yazın</span><span class="dot"></span></button>' +
+      '<button class="fab" aria-label="Canlı sohbeti aç">' + ICON.chat + '<span class="lbl">Canlı sohbet</span><span class="dot"></span></button>' +
     '</div>';
 
   var $ = function (s) { return root.querySelector(s); };
