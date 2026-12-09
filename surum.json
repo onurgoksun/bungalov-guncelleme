@@ -1,20 +1,19 @@
 {
- "build": 94,
- "version": "4.38",
+ "build": 95,
+ "version": "4.39",
  "notes": [
-  "Hesap artık Muhasebe: Gelir - Gider ve Fiyatlar aynı sayfada, üstteki sekmeden geçilir",
-  "Piyasa (rakip fiyatları) bölümü kaldırıldı",
-  "Her rezervasyonun nereden geldiği görünür: Uygulama, Web sitesi ya da Airbnb (Takvim, Misafirler ve Muhasebe'de); Misafirler listesinde Airbnb rezervasyonları da var"
+  "Asistan ayarlarına 'Gönderilere gelen yorumlara da cevap versin' seçeneği eklendi",
+  "Fiyat seçeneğinin açıklaması güncellendi (fiyat soranlara hazır mesajlı WhatsApp bağlantısı)"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_94_windows.pck",
-  "sha256": "fba5888a5b275d77611ad22e08242a1d9d162cce58c7c46780efe1498b51a809",
-  "size": 4233840
+  "file": "paketler/bungalov_95_windows.pck",
+  "sha256": "24d8e935afb8397cd86b9bc90ead64ef7daf2ae284d106db41131acac9028dbc",
+  "size": 4234080
  },
  "android": {
-  "file": "paketler/bungalov_94_android.pck",
-  "sha256": "fba5888a5b275d77611ad22e08242a1d9d162cce58c7c46780efe1498b51a809",
-  "size": 4233840
+  "file": "paketler/bungalov_95_android.pck",
+  "sha256": "24d8e935afb8397cd86b9bc90ead64ef7daf2ae284d106db41131acac9028dbc",
+  "size": 4234080
  }
 }
