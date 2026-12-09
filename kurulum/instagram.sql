@@ -206,7 +206,7 @@ begin
    where ig_id = p_ig and user_id = p_user returning * into t;
   if t.ig_id is null then return; end if;
   insert into public.push_outbox (facility_id, title, body)
-  values (t.facility_id, 'Instagram · sizi bekleyen müşteri', left((case when t.username <> '' then '@' || t.username || ' · ' else '' end) || coalesce(p_body, ''), 300));
+  values (t.facility_id, case when t.ig_id = 'web' then 'Web sitesi · sizi bekleyen müşteri' else 'Instagram · sizi bekleyen müşteri' end, left((case when t.username <> '' then '@' || t.username || ' · ' else '' end) || coalesce(p_body, ''), 300));
   perform public._push_kick();
 end $$;
 
@@ -219,7 +219,7 @@ begin
    where ig_id = p_ig and user_id = p_user and lead_day is distinct from v_today returning * into t;
   if t.ig_id is null then return; end if;
   insert into public.push_outbox (facility_id, title, body)
-  values (t.facility_id, 'Instagram · rezervasyon ilgisi', left((case when t.username <> '' then '@' || t.username || ' · ' else '' end) || coalesce(p_body, ''), 300));
+  values (t.facility_id, case when t.ig_id = 'web' then 'Web sitesi · rezervasyon ilgisi' else 'Instagram · rezervasyon ilgisi' end, left((case when t.username <> '' then '@' || t.username || ' · ' else '' end) || coalesce(p_body, ''), 300));
   perform public._push_kick();
 end $$;
 
@@ -396,6 +396,7 @@ begin
     'konusmalar', coalesce((select jsonb_agg(x order by (x->>'bekliyor')::boolean desc, x->>'son' desc) from (
         select jsonb_build_object(
           'id', t.user_id, 'kullanici', t.username, 'isim', t.name, 'son', t.last_at,
+          'kanal', case when t.ig_id = 'web' then 'web' else 'instagram' end,
           'susuk', t.paused_until is not null and t.paused_until > now(), 'susuk_bitis', t.paused_until,
           'bekliyor', t.waiting, 'not', t.wait_note, 'bekleme', t.wait_at,
           'ciddi', t.lead_day is not null and t.lead_day >= v_today - 3,
@@ -440,3 +441,74 @@ revoke all on function public.ig_thread_set(text, text) from public, anon;
 grant execute on function public.ig_panel() to authenticated;
 grant execute on function public.ig_thread_msgs(text) to authenticated;
 grant execute on function public.ig_thread_set(text, text) to authenticated;
+
+-- ====================================================================
+-- Web sitesi canlı sohbet (labellabungalov.com): aynı bot, ig_id = 'web', user_id = 'web_<oturum>'
+-- ====================================================================
+create table if not exists public.web_hits (
+  ip      text not null,
+  user_id text not null,
+  at      timestamptz not null default now()
+);
+create index if not exists web_hits_at on public.web_hits (at);
+alter table public.web_hits enable row level security;
+
+-- Kötüye kullanıma karşı sınır: IP başına saatte 40, oturum başına dakikada 8, tüm site günde 800 mesaj
+create or replace function public._web_hit(p_ip text, p_user text)
+returns text language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.web_hits where at < now() - interval '1 day';
+  if (select count(*) from public.web_hits where user_id = p_user and at > now() - interval '1 minute') >= 8 then return 'hizli'; end if;
+  if (select count(*) from public.web_hits where ip = p_ip and at > now() - interval '1 hour') >= 40 then return 'ip'; end if;
+  if (select count(*) from public.web_hits) >= 800 then return 'gunluk'; end if;
+  insert into public.web_hits (ip, user_id) values (left(coalesce(p_ip, ''), 64), p_user);
+  return 'ok';
+end $$;
+
+create or replace function public._web_msgs(p_user text, p_after bigint)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'kim', q.role, 'metin', q.text, 'zaman', q.at) order by q.id), '[]'::jsonb)
+    from (select m.id, m.role, m.text, m.at from public.ig_messages m
+           where m.ig_id = 'web' and m.user_id = p_user and not m.sys and m.id > coalesce(p_after, 0)
+           order by m.id desc limit 60) q
+$$;
+
+-- Bot susturulmuşken (işletme sahibi devraldı) ya da kapalıyken gelen web mesajı: en fazla 10 dakikada bir bildirim
+create or replace function public._web_notify(p_user text, p_text text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_fid uuid;
+begin
+  update public.ig_threads
+     set waiting = true, wait_note = left('Web sitesinden yeni mesaj: ' || coalesce(p_text, ''), 300), wait_at = now()
+   where ig_id = 'web' and user_id = p_user and (not waiting or wait_at is null or wait_at < now() - interval '10 minutes')
+  returning facility_id into v_fid;
+  if v_fid is null then return; end if;
+  insert into public.push_outbox (facility_id, title, body) values (v_fid, 'Web sitesi · yeni mesaj', left(coalesce(p_text, ''), 200));
+  perform public._push_kick();
+end $$;
+
+-- Uygulamadan web ziyaretçisine cevap: mesaj sohbet penceresinde görünür, bot 12 saat susar
+create or replace function public.ig_web_reply(p_user text, p_text text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_fid uuid := public.my_facility();
+begin
+  if v_fid is null then raise exception 'Hesap bir tesise bağlı değil'; end if;
+  if coalesce(trim(p_text), '') = '' then return false; end if;
+  if not exists (select 1 from public.ig_threads where ig_id = 'web' and user_id = p_user and facility_id = v_fid) then return false; end if;
+  insert into public.ig_messages (ig_id, user_id, role, text) values ('web', p_user, 'insan', left(trim(p_text), 2000));
+  update public.ig_threads set paused_until = now() + interval '12 hours', handed = true, waiting = false, last_at = now()
+   where ig_id = 'web' and user_id = p_user;
+  return true;
+end $$;
+
+do $$
+declare fn text;
+begin
+  foreach fn in array array['_web_hit(text,text)', '_web_msgs(text,bigint)', '_web_notify(text,text)'] loop
+    execute format('revoke execute on function public.%s from public, anon, authenticated', fn);
+    execute format('grant execute on function public.%s to service_role', fn);
+  end loop;
+end $$;
+revoke all on function public.ig_web_reply(text, text) from public, anon;
+grant execute on function public.ig_web_reply(text, text) to authenticated;
+
