@@ -365,7 +365,7 @@ function splitText(t: string, max: number): string[] {
 }
 
 // ---------------------------------------------------------------- araçlar: müsaitlik, doluluk, devret
-type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean; waRanges?: WaRange[] };
+type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean; waRanges?: WaRange[]; lastBot?: string };
 type WaRange = { ci: string; co: string; guests: number; units: number };
 
 function bookingLink(ci: string, co: string, units: number, guests: number) {
@@ -445,6 +445,8 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
   if (free.length >= units && priceOff) {
     // Fiyatlar güncellenene kadar fiyat söylenmez: müsaitlik + rezervasyon sayfası + WhatsApp, işletmeye bildirim
     if (!ctx.dry) bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""}${guests ? " · " + guests + " kişi" : ""} · fiyat bekliyor` }));
+    const dm = (d: string) => trDate(d).replace(/ \d{4}$/, "");
+    const offered = inp.onerilen_tarih === true || (!!ctx.lastBot && ctx.lastBot.includes(dm(ci) + " giriş") && ctx.lastBot.includes(dm(co) + " çıkış"));
     const rs = (ctx.waRanges ??= []);
     if (!rs.some((r) => r.ci === ci && r.co === co)) rs.push({ ci, co, guests, units });
     if (rs.length > 1) {
@@ -458,7 +460,10 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
     return {
       musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, kisi_notu: note,
       fiyat: "GİZLİ — rakam söyleme. Cevabın YALNIZCA hazir_cevap metni olsun: [HİTAP] yerine hitabı yaz: sohbetin ilk mesajıysa \"Merhabalar İclal Hanım\" (adı yoksa \"Merhabalar efendim\"), sohbet zaten sürüyorsa tekrar merhaba deme, sadece \"İclal Hanım\" ya da \"Efendim\" yaz, geri kalanını kelimesi kelimesine aynen yaz. Başka hiçbir şey ekleme (özellik, kahvaltı, havuz, açıklama, emoji yok). Müşteri aynı mesajda başka bir şey de sorduysa: mesaja yine [HİTAP] ile başla, hazir_cevap'taki iki cümleyi yaz, ek sorunun cevabını bunlardan sonra ve bağlantıdan önce tek kısa cümleyle ekle; bağlantı her zaman en sonda kalsın.",
-      hazir_cevap: `[HİTAP], verdiğiniz tarihlerde müsaitliğimiz var. Fiyatlar dönemsel olarak değişiklik gösterebildiği için rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim.\n${waLink(ctx, ci, co, guests, units)}`,
+      hazir_cevap: offered
+        ? `[HİTAP], ${dm(ci)} giriş, ${dm(co)} çıkış (${n} gece) için fiyatlar dönemsel olarak değişiklik gösterebildiğinden rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim. Mesajınız aşağıdaki bağlantıda hazır, sadece gönder'e basmanız yeterli.\n${waLink(ctx, ci, co, guests, units)}`
+        : `[HİTAP], verdiğiniz tarihlerde müsaitliğimiz var. Fiyatlar dönemsel olarak değişiklik gösterebildiği için rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim.\n${waLink(ctx, ci, co, guests, units)}`,
+      ...(offered ? { not: "Bu tarihleri sen önermiştin, müşteri seçti: müsaitliği tekrar söyleme, doğrudan WhatsApp adımına geç (hazir_cevap bunu yapıyor)." } : {}),
     };
   }
   if (free.length >= units) {
@@ -533,6 +538,7 @@ const TOOLS = [
         cikis: { type: "string", description: "Çıkış tarihi YYYY-AA-GG (son gecenin ertesi günü)" },
         bungalov_sayisi: { type: "integer", description: "Kaç bungalov (varsayılan 1)" },
         kisi: { type: "integer", description: "Toplam kişi sayısı (biliniyorsa)" },
+        onerilen_tarih: { type: "boolean", description: "Müşteri, senin daha önce müsait diye önerdiğin tarihlerden birini seçtiyse true" },
       },
       required: ["giris", "cikis"],
     },
@@ -632,6 +638,7 @@ KURALLAR
 - Müşteri tarih söylediğinde (ör. "bu hafta sonu", "15-17 ocak", "yılbaşı") tarihleri yorumla ve aracı çağır. Hafta sonu genelde Cuma girişi Pazar çıkışı demektir; emin değilsen kısa bir soruyla netleştir. Gece sayısını giriş-çıkış tarihine göre hesapla.
 - Müsaitse: toplam fiyatı, gece sayısını ve (varsa) kaporayı söyle, rezervasyon bağlantısını aynen paylaş, alternatif olarak WhatsApp numarasını ver. Doluysa kısaca söyleyip aracın önerdiği alternatif tarihleri sun.
 - KAÇ BUNGALOV BOŞ YA DA DOLU OLDUĞUNU ASLA SÖYLEME (ticari bilgi). Sadece "müsait" / "dolu" de.
+- SOHBETİ TAKİP ET: Cevap yazmadan önce önceki mesajları oku. Zaten söylediğin bir şeyi (müsaitlik, tanıtım, hangi tarihlerin dolu olduğu) tekrar etme. Müşterinin kısa cevabı ("onu alayım", "29 aralık", "evet", "4 kişi") senin son sorunun cevabıdır; ona göre bir sonraki adıma geç.
 - ADIM ADIM İLERLE: Önce tarihi (giriş-çıkış) ve kişi sayısını netleştir; netleşmeden fiyata, bağlantıya ya da başka konuya geçme. Her mesajda tek konu olsun.
 - Alternatif tarih önerdiysen ve müşteri hangisini istediğini söylemeden başka bir şey yazdıysa (ör. sadece kişi sayısı: "4 kız"), kendin tarih seçme; kısa ve net olarak önerdiğin tarihlerden biriyle ilgilenip ilgilenmediğini sor. Ör.: "Teşekkürler efendim. Yılbaşı gecesi maalesef dolu; 29-30 Aralık ya da 30-31 Aralık gecelerinden biri sizin için uygun olur mu?"
 - Tarihleri her zaman net yaz: "30 Aralık giriş, 31 Aralık çıkış (1 gece)" gibi. Tarihleri uzun metnin arasına gömme.
@@ -657,7 +664,7 @@ Yaklaşan hafta sonları:
 ${upcomingWeekends()}
 
 MÜŞTERİ: ${ctx.name ? "Instagram profilindeki adı: " + ctx.name : "adı bilinmiyor"}${ctx.username ? " (kullanıcı adı @" + ctx.username + ")" : ""}
-${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak; müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme. Müşteri birden fazla tarih sorarsa her tarih için musaitlik aracını çağır ama hepsine TEK mesajla ve TEK WhatsApp bağlantısıyla cevap ver (aracın son verdiği bağlantı hepsini içerir). Müşteri daha önce bir tarih için bağlantı aldıktan sonra \"bir de\", \"ayrıca\" diye EK bir tarih sorarsa önceki tarihi de musaitlik aracıyla yeniden kontrol et ki tek bağlantıda ikisi birlikte olsun; tarihi değiştiriyorsa (\"onun yerine\") sadece yeni tarihe bak.\n" : ""}
+${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak; müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme. Müşteri senin önerdiğin tarihlerden birini seçerse (\"29 Aralık olsun\", \"onu alayım\", \"29 aralık hakkında alayım\") hangi aralığı kastettiğini önceki mesajından bul (ör. 29 Aralık giriş, 31 Aralık çıkış), musaitlik aracını onerilen_tarih=true ile çağır ve müsaitliği tekrar söylemeden doğrudan WhatsApp adımına geç. Müşteri birden fazla tarih sorarsa her tarih için musaitlik aracını çağır ama hepsine TEK mesajla ve TEK WhatsApp bağlantısıyla cevap ver (aracın son verdiği bağlantı hepsini içerir). Müşteri daha önce bir tarih için bağlantı aldıktan sonra \"bir de\", \"ayrıca\" diye EK bir tarih sorarsa önceki tarihi de musaitlik aracıyla yeniden kontrol et ki tek bağlantıda ikisi birlikte olsun; tarihi değiştiriyorsa (\"onun yerine\") sadece yeni tarihe bak.\n" : ""}
 REZERVASYON SAYFASI: ${f.on && f.pay?.on ? "Sayfada müsait günler ve fiyat görünür; misafir kapora ya da tamamını kartla öder, ödeme yapılınca rezervasyon kesinleşir." : "Sayfada müsait günler görünür ve misafir talep bırakır; sayfada fiyat görünmez ve online ödeme yoktur. Fiyatı ve kapora bilgisini işletme sahibi WhatsApp'tan ya da buradan iletir; tarihler kapora ödenince kesinleşir."}
 TESİS: ${name} · ${total || 5} bungalov · en az ${Math.max(1, Number(f.pay?.min_nights) || 1)} gece
 WhatsApp: wa.me/${waNumber(ctx.cfg)}
@@ -687,6 +694,7 @@ function toMessages(history: { role: string; text: string }[]) {
 
 async function askAI(ctx: Ctx, history: any[], first: boolean): Promise<string> {
   const messages: any[] = toMessages(history);
+  ctx.lastBot = [...history].reverse().find((h: any) => h.role === "bot" && String(h.text ?? "").trim() !== PHOTO_MARK)?.text ?? "";
   if (!messages.length || messages[messages.length - 1].role !== "user") return "";
   const system = systemPrompt(ctx, first);
   for (let round = 0; round < 6; round++) {
