@@ -68,6 +68,10 @@ create unique index if not exists ig_messages_mid on public.ig_messages (mid) wh
 create index if not exists ig_messages_thread on public.ig_messages (ig_id, user_id, id desc);
 
 alter table public.ig_threads add column if not exists name text not null default '';  -- Instagram profil adı (hitap için)
+-- "Sizi bekleyenler": bot bir soruyu işletmeye ilettiğinde işaretlenir, uygulamadan "Hallettim" denince kalkar
+alter table public.ig_threads add column if not exists waiting   boolean not null default false;
+alter table public.ig_threads add column if not exists wait_note text not null default '';
+alter table public.ig_threads add column if not exists wait_at   timestamptz;
 alter table public.ig_accounts enable row level security;
 alter table public.ig_threads  enable row level security;
 alter table public.ig_messages enable row level security;
@@ -140,7 +144,7 @@ $$;
 create or replace function public._ig_reset(p_ig text, p_user text)
 returns void language sql security definer set search_path = public as $$
   delete from public.ig_messages where ig_id = p_ig and user_id = p_user;
-  update public.ig_threads set paused_until = null, handed = false, lock_until = null, replies_n = 0, lead_day = null
+  update public.ig_threads set paused_until = null, handed = false, lock_until = null, replies_n = 0, lead_day = null, waiting = false, wait_note = ''
    where ig_id = p_ig and user_id = p_user;
 $$;
 
@@ -184,7 +188,8 @@ begin
   on conflict (ig_id, user_id) do nothing;
   insert into public.ig_messages (ig_id, user_id, mid, role, text) values (p_ig, p_user, nullif(p_mid, ''), 'insan', left(coalesce(p_text, ''), 4000))
   on conflict (mid) where mid is not null do nothing;
-  update public.ig_threads set paused_until = now() + make_interval(hours => greatest(1, least(coalesce(p_hours, 12), 720))), last_at = now()
+  update public.ig_threads set paused_until = now() + make_interval(hours => greatest(1, least(coalesce(p_hours, 12), 720))), last_at = now(),
+         waiting = false
    where ig_id = p_ig and user_id = p_user;
 end $$;
 
@@ -196,7 +201,8 @@ begin
   -- p_hours = 0: yalnızca bildirim (bot konuşmaya devam eder, ör. bilmediği bir soru işletmeye iletildi)
   update public.ig_threads
      set paused_until = case when coalesce(p_hours, 0) > 0 then now() + make_interval(hours => least(p_hours, 720)) else paused_until end,
-         handed = handed or coalesce(p_hours, 0) > 0
+         handed = handed or coalesce(p_hours, 0) > 0,
+         waiting = true, wait_note = left(coalesce(p_body, ''), 300), wait_at = now()
    where ig_id = p_ig and user_id = p_user returning * into t;
   if t.ig_id is null then return; end if;
   insert into public.push_outbox (facility_id, title, body)
@@ -297,3 +303,67 @@ select cron.schedule('instagram-bakim', '17 4 * * *', $c$
       'secret', (select decrypted_secret from vault.decrypted_secrets where name = 'odeme_cron_secret')),
     timeout_milliseconds := 60000)
 $c$);
+
+
+-- =====================================================================
+--  Uygulamadaki "Asistan" sekmesi (giriş yapmış tesis üyeleri; yalnızca kendi tesisinin konuşmaları)
+-- =====================================================================
+create or replace function public.ig_panel()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_fid uuid := public.my_facility(); v_today date := (now() at time zone 'Europe/Istanbul')::date;
+begin
+  if v_fid is null then raise exception 'Hesap bir tesise bağlı değil'; end if;
+  return jsonb_build_object(
+    'bagli', exists (select 1 from public.ig_accounts where facility_id = v_fid),
+    'hesap', coalesce((select username from public.ig_accounts where facility_id = v_fid order by created_at limit 1), ''),
+    'bugun_musteri', (select count(*) from public.ig_messages m join public.ig_threads t using (ig_id, user_id)
+                       where t.facility_id = v_fid and m.role = 'musteri' and (m.at at time zone 'Europe/Istanbul')::date = v_today),
+    'bugun_bot', (select count(*) from public.ig_messages m join public.ig_threads t using (ig_id, user_id)
+                   where t.facility_id = v_fid and m.role = 'bot' and not m.sys and (m.at at time zone 'Europe/Istanbul')::date = v_today),
+    'konusmalar', coalesce((select jsonb_agg(x order by (x->>'bekliyor')::boolean desc, x->>'son' desc) from (
+        select jsonb_build_object(
+          'id', t.user_id, 'kullanici', t.username, 'isim', t.name, 'son', t.last_at,
+          'susuk', t.paused_until is not null and t.paused_until > now(), 'susuk_bitis', t.paused_until,
+          'bekliyor', t.waiting, 'not', t.wait_note, 'bekleme', t.wait_at,
+          'ciddi', t.lead_day is not null and t.lead_day >= v_today - 3,
+          'son_mesaj', (select left(m.text, 160) from public.ig_messages m where m.ig_id = t.ig_id and m.user_id = t.user_id and not m.sys order by m.id desc limit 1),
+          'son_kim', (select m.role from public.ig_messages m where m.ig_id = t.ig_id and m.user_id = t.user_id and not m.sys order by m.id desc limit 1)
+        ) x
+          from public.ig_threads t
+         where t.facility_id = v_fid and (t.waiting or t.last_at > now() - interval '30 days')
+           and exists (select 1 from public.ig_messages m where m.ig_id = t.ig_id and m.user_id = t.user_id and not m.sys)
+         order by t.waiting desc, t.last_at desc limit 60) q), '[]'::jsonb));
+end $$;
+
+create or replace function public.ig_thread_msgs(p_user text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_fid uuid := public.my_facility();
+begin
+  if v_fid is null then raise exception 'Hesap bir tesise bağlı değil'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('kim', role, 'metin', text, 'zaman', at) order by id) from (
+      select m.id, m.role, m.text, m.at from public.ig_messages m join public.ig_threads t using (ig_id, user_id)
+       where t.facility_id = v_fid and t.user_id = p_user and not m.sys
+       order by m.id desc limit 80) q), '[]'::jsonb);
+end $$;
+
+-- p_action: 'tamam' (bekleyenlerden çıkar) · 'sustur' (bu kişiye 24 saat cevap verme) · 'ac' (bu kişiye yeniden cevap ver)
+create or replace function public.ig_thread_set(p_user text, p_action text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_fid uuid := public.my_facility(); n int;
+begin
+  if v_fid is null then raise exception 'Hesap bir tesise bağlı değil'; end if;
+  update public.ig_threads set
+      waiting      = case when p_action in ('tamam', 'sustur') then false else waiting end,
+      paused_until = case p_action when 'sustur' then now() + interval '24 hours' when 'ac' then null else paused_until end,
+      handed       = case when p_action = 'ac' then false else handed end
+   where facility_id = v_fid and user_id = p_user;
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+
+revoke all on function public.ig_panel() from public, anon;
+revoke all on function public.ig_thread_msgs(text) from public, anon;
+revoke all on function public.ig_thread_set(text, text) from public, anon;
+grant execute on function public.ig_panel() to authenticated;
+grant execute on function public.ig_thread_msgs(text) to authenticated;
+grant execute on function public.ig_thread_set(text, text) to authenticated;
