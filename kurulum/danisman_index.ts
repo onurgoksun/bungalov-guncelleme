@@ -63,7 +63,7 @@ async function handler(req: Request): Promise<Response> {
   while (messages.length && messages[0].role !== "user") messages.shift();
   if (!messages.length || messages[messages.length - 1].role !== "user") return json({ error: "Soru yok" }, 400);
 
-  const left = await SB.rpc("_ai_take", { p_fid: fid, p_limit: LIMIT });
+  const left = await SB.rpc("_danisman_take", { p_fid: fid, p_limit: LIMIT });
   if (left.error) return json({ error: "Sunucu hatası: " + left.error.message }, 500);
   if ((left.data as number) < 0) return json({ cevap: `Bugünlük ${LIMIT} soru hakkımız doldu. Yarın sabah yeniden konuşabiliriz.`, kalan: 0 });
 
