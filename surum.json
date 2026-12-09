@@ -1,19 +1,20 @@
 {
- "build": 91,
- "version": "4.35",
+ "build": 92,
+ "version": "4.36",
  "notes": [
-  "Instagram asistanı: 'Asistan fiyat söylesin' seçeneği (kapalıyken fiyat soranlara rezervasyon sayfasını ve WhatsApp'ı gönderir, size bildirim gelir)",
-  "Instagram asistanı ayarları kaydedilirken sunucudaki diğer ayarlar korunur"
+  "Yeni Asistan sekmesi: Instagram asistanını açıp kapatma, sizi bekleyen müşteriler, son konuşmalar ve asistanın bildikleri tek yerde",
+  "Telefonda sade görünüm: Bugün sekmesi Takvim'in içinde (bugünün yapılacakları en üstte, yazılı Geldi / Çıktı düğmeleri), daha büyük yazılar, daha az düğme",
+  "Bilgisayarda fare ve trackpad ile kaydırma artık yumuşak"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_91_windows.pck",
-  "sha256": "a0af29ccd519eec7d392d3298d15f6eaf14e17d78f179872f7a896ec1c40b647",
-  "size": 4218624
+  "file": "paketler/bungalov_92_windows.pck",
+  "sha256": "610d02e17e2c5fa334b00608c2e6190953791bc3da0d2cf1ebaccb734c88c734",
+  "size": 4241568
  },
  "android": {
-  "file": "paketler/bungalov_91_android.pck",
-  "sha256": "a0af29ccd519eec7d392d3298d15f6eaf14e17d78f179872f7a896ec1c40b647",
-  "size": 4218624
+  "file": "paketler/bungalov_92_android.pck",
+  "sha256": "610d02e17e2c5fa334b00608c2e6190953791bc3da0d2cf1ebaccb734c88c734",
+  "size": 4241568
  }
 }
