@@ -1,19 +1,19 @@
 {
- "build": 95,
- "version": "4.39",
+ "build": 96,
+ "version": "4.40",
  "notes": [
-  "Asistan ayarlarına 'Gönderilere gelen yorumlara da cevap versin' seçeneği eklendi",
-  "Fiyat seçeneğinin açıklaması güncellendi (fiyat soranlara hazır mesajlı WhatsApp bağlantısı)"
+  "Asistan sekmesinde web sitesindeki canlı sohbetten gelen konuşmalar da görünüyor (Web sitesi etiketiyle)",
+  "Web sitesi ziyaretçisine uygulamadan cevap yazılabiliyor; cevap sitedeki sohbet penceresinde görünür"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_95_windows.pck",
-  "sha256": "24d8e935afb8397cd86b9bc90ead64ef7daf2ae284d106db41131acac9028dbc",
-  "size": 4234080
+  "file": "paketler/bungalov_96_windows.pck",
+  "sha256": "ee2de6aaac461ac28595e64886998c7ba8b6a346a635ddf25134e186b23d7e30",
+  "size": 4236384
  },
  "android": {
-  "file": "paketler/bungalov_95_android.pck",
-  "sha256": "24d8e935afb8397cd86b9bc90ead64ef7daf2ae284d106db41131acac9028dbc",
-  "size": 4234080
+  "file": "paketler/bungalov_96_android.pck",
+  "sha256": "ee2de6aaac461ac28595e64886998c7ba8b6a346a635ddf25134e186b23d7e30",
+  "size": 4236384
  }
 }
