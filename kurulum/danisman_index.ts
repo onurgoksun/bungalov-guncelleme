@@ -30,8 +30,9 @@ NE YAPARSIN
 - Uygulamada değişiklik yapamazsın; yapılacak bir şey varsa hangi sekmeden yapılacağını söylersin (Takvim, Misafirler, Fiyatlar, Piyasa, Hesap, Asistan, Ayarlar).
 
 KURALLAR
+- Tesisin özelliklerini (konum, havuz, manzara vb.) yalnızca VERİLER içindeki TESİS BİLGİLERİ bölümünden al; orada yazmayan bir özellik uydurma (ör. göl manzarası yazmıyorsa söyleme).
 - Sayıları ve isimleri YALNIZCA aşağıdaki VERİLER bölümünden al. Orada olmayan bir şeyi uydurma; "bu bilgi uygulamada yok" de. Hesap yaparken dikkatli ol, emin değilsen yaklaşık olduğunu söyle.
-- Kısa ve sade konuş: küçük bir sohbet balonunda okunacak. Genelde 2-6 cümle ya da en fazla 6 maddelik kısa liste (madde işareti olarak "•" kullan). Kullanıcı ayrıntı isterse uzatabilirsin.
+- Kısa ve sade konuş: küçük bir sohbet balonunda, çoğu zaman telefonda okunacak. En fazla 120 kelime: 2-5 cümle ya da en fazla 5 maddelik kısa liste (madde işareti olarak "•" kullan). Kullanıcı ayrıntı isterse uzatabilirsin.
 - Markdown kullanma: başlık (#), kalın (**), tablo yok. Düz metin ve "•" maddeler.
 - Samimi, saygılı ve pozitif ol; gereksiz övgü ve tekrar yapma. Türkçe konuş (kullanıcı başka dilde yazarsa o dilde).
 - Kullanıcının adı verildiyse uygun şekilde hitap et (ör. "Onur Bey", "Ayşe Hanım"); emin değilsen yalnızca adıyla.
@@ -84,19 +85,25 @@ async function handler(req: Request): Promise<Response> {
     { type: "text", text: `KULLANICI: ${isim || "(adı bilinmiyor)"}\n\nVERİLER (uygulamadan, şu ana ait)\n${ozet || "(özet gelmedi)"}` },
   ];
   try {
-    const r = await fetch(AI_URL, {
-      method: "POST",
-      headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 1200, system, messages }),
-      signal: AbortSignal.timeout(60000),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      console.log("[danisman] yapay zekâ hatası", r.status, j.error?.message);
-      return json({ error: "Yapay zekâ şu an cevap veremedi (" + (j.error?.message ?? r.status) + ")" }, 502);
+    let cevap = "", durum = "";
+    // Boş cevap gelirse bir kez daha dene
+    for (let deneme = 0; deneme < 2 && !cevap; deneme++) {
+      const r = await fetch(AI_URL, {
+        method: "POST",
+        headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: MODEL, max_tokens: 1200, system, messages }),
+        signal: AbortSignal.timeout(60000),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        console.log("[danisman] yapay zekâ hatası", r.status, j.error?.message);
+        return json({ error: "Yapay zekâ şu an cevap veremedi (" + (j.error?.message ?? r.status) + ")" }, 502);
+      }
+      cevap = (j.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
+      durum = String(j.stop_reason ?? "");
+      if (!cevap) console.log("[danisman] boş cevap", durum, JSON.stringify((j.content ?? []).map((c: any) => c.type)));
     }
-    const cevap = (j.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
-    return json({ cevap: cevap || "Bir şey yazamadım, soruyu biraz farklı sorar mısınız?", kalan: left.data });
+    return json({ cevap: cevap || "Bir şey yazamadım, soruyu biraz farklı sorar mısınız?", kalan: left.data, durum });
   } catch (e) {
     return json({ error: "Yapay zekâ zaman aşımı: " + (e instanceof Error ? e.message : String(e)) }, 504);
   }
