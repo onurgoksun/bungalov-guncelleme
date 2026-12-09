@@ -306,6 +306,79 @@ $c$);
 
 
 -- =====================================================================
+--  Gönderilere gelen yorumlar: bot kısa bir cevap yazar, soru soranlara DM atar
+-- =====================================================================
+create table if not exists public.ig_comments (
+  comment_id text primary key,
+  ig_id      text not null,
+  user_id    text not null default '',
+  username   text not null default '',
+  media_id   text not null default '',
+  text       text not null default '',
+  tur        text not null default '',
+  cevap      text not null default '',
+  dm         text not null default '',
+  at         timestamptz not null default now()
+);
+alter table public.ig_comments enable row level security;
+create index if not exists ig_comments_at on public.ig_comments (ig_id, at desc);
+
+-- Yeni bir yorumsa true döner (aynı yorum ikinci kez işlenmez); günlük sınır aşıldıysa false
+create or replace function public._ig_comment_new(p_id text, p_ig text, p_user text, p_username text, p_media text, p_text text, p_max int)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  delete from public.ig_comments where at < now() - interval '30 days';
+  if (select count(*) from public.ig_comments where ig_id = p_ig and at > now() - interval '1 day' and tur <> '') >= coalesce(p_max, 150) then
+    return false;
+  end if;
+  insert into public.ig_comments (comment_id, ig_id, user_id, username, media_id, text)
+  values (p_id, p_ig, coalesce(p_user, ''), coalesce(p_username, ''), coalesce(p_media, ''), left(coalesce(p_text, ''), 2000))
+  on conflict (comment_id) do nothing;
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+
+create or replace function public._ig_comment_done(p_id text, p_tur text, p_cevap text, p_dm text)
+returns void language sql security definer set search_path = public as $$
+  update public.ig_comments set tur = coalesce(p_tur, ''), cevap = left(coalesce(p_cevap, ''), 2000), dm = left(coalesce(p_dm, ''), 4000) where comment_id = p_id;
+$$;
+
+-- Yorumu yazana DM gönderildi: konuşma açılır, yorum ve DM kayda geçer (müşteri DM'den yazınca bot bağlamı bilir)
+create or replace function public._ig_comment_dm(p_ig text, p_user text, p_fid uuid, p_username text, p_comment text, p_mid text, p_text text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.ig_threads (ig_id, user_id, facility_id, username) values (p_ig, p_user, p_fid, coalesce(p_username, ''))
+  on conflict (ig_id, user_id) do update set username = coalesce(nullif(excluded.username, ''), public.ig_threads.username);
+  insert into public.ig_messages (ig_id, user_id, role, text) values (p_ig, p_user, 'musteri', '[gönderimize yorum yazdı] ' || left(coalesce(p_comment, ''), 2000));
+  insert into public.ig_messages (ig_id, user_id, mid, role, text) values (p_ig, p_user, nullif(p_mid, ''), 'bot', left(coalesce(p_text, ''), 4000))
+  on conflict (mid) where mid is not null do nothing;
+  update public.ig_threads set last_at = now(), replies_n = replies_n + 1 where ig_id = p_ig and user_id = p_user;
+end $$;
+
+-- Olumsuz / şikâyet yorumu: cevap yazılmaz, işletme sahibine bildirim gider
+create or replace function public._ig_comment_alert(p_ig text, p_body text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_fid uuid;
+begin
+  select facility_id into v_fid from public.ig_accounts where ig_id = p_ig;
+  if v_fid is null then return; end if;
+  insert into public.push_outbox (facility_id, title, body) values (v_fid, 'Instagram · yoruma bakın', left(coalesce(p_body, ''), 300));
+  perform public._push_kick();
+end $$;
+
+do $$
+declare fn text;
+begin
+  foreach fn in array array['_ig_comment_new(text,text,text,text,text,text,int)', '_ig_comment_done(text,text,text,text)',
+    '_ig_comment_dm(text,text,uuid,text,text,text,text)', '_ig_comment_alert(text,text)']
+  loop
+    execute format('revoke execute on function public.%s from public, anon, authenticated', fn);
+    execute format('grant execute on function public.%s to service_role', fn);
+  end loop;
+end $$;
+
+-- =====================================================================
 --  Uygulamadaki "Asistan" sekmesi (giriş yapmış tesis üyeleri; yalnızca kendi tesisinin konuşmaları)
 -- =====================================================================
 create or replace function public.ig_panel()

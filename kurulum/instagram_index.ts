@@ -284,8 +284,21 @@ async function maintenance() {
       await rpc("_ig_alert", { p_ig: a.ig_id, p_body: "Instagram asistanı mesajlara cevap veremiyor: Instagram bağlantısı yenilenmeli." }).catch(() => {});
     }
   }
+  // Mesaj ve yorum bildirimlerine abone ol; anahtarın izinlerini raporla (yorum izni var mı?)
+  let abonelik = "", izinler: string[] = [];
+  if (a?.token && !err) {
+    try {
+      const sub = a.mode === "fb" ? `/${a.ig_id}/subscribed_apps?subscribed_fields=messages,comments` : "/me/subscribed_apps?subscribed_fields=messages,comments";
+      await graph(sub, a.token, { method: "POST" }, a.mode);
+      abonelik = "mesaj+yorum";
+    } catch (e) { abonelik = "hata: " + (e instanceof Error ? e.message : String(e)); }
+    try {
+      const pj = await graph("/me/permissions", a.token, {}, a.mode);
+      izinler = (pj.data ?? []).filter((x: any) => x.status === "granted").map((x: any) => String(x.permission));
+    } catch (_) { /* bu anahtar türünde liste alınamayabilir */ }
+  }
   const silinen = await rpc<number>("_ig_cleanup", {});
-  return { hesap: a ? a.username || a.ig_id : null, tur: a?.mode ?? null, yenilendi: refreshed, saglam: !err, hata: err || undefined, silinen };
+  return { hesap: a ? a.username || a.ig_id : null, tur: a?.mode ?? null, yenilendi: refreshed, saglam: !err, hata: err || undefined, silinen, abonelik, izinler };
 }
 
 // ---------------------------------------------------------------- geçmiş konuşmalar (bilgi kutusunu doldurmak için)
@@ -693,6 +706,97 @@ function parseEvents(body: any): Ev[] {
   return out;
 }
 
+// ---------------------------------------------------------------- gönderilere gelen yorumlar
+type CEv = { igId: string; commentId: string; userId: string; username: string; mediaId: string; text: string; parentId: string };
+function parseComments(body: any): CEv[] {
+  const out: CEv[] = [];
+  for (const entry of body?.entry ?? []) {
+    const igId = String(entry.id ?? "");
+    for (const c of entry.changes ?? []) {
+      if (c?.field !== "comments" || !c.value) continue;
+      const v = c.value;
+      const userId = String(v.from?.id ?? "");
+      const text = String(v.text ?? "").trim();
+      if (!v.id || !text || !userId || userId === igId) continue;
+      out.push({ igId, commentId: String(v.id), userId, username: String(v.from?.username ?? ""), mediaId: String(v.media?.id ?? ""), text, parentId: String(v.parent_id ?? "") });
+    }
+  }
+  return out;
+}
+
+async function commentAI(ctx: Ctx, ev: CEv, caption: string): Promise<{ tur: string; herkese_acik: string; dm: string }> {
+  const f = ctx.fac ?? {};
+  const name = f.name || "Labella Bungalov";
+  const system = `${name}'un Instagram gönderilerine gelen yorumları işletme adına değerlendiriyorsun. Sıcak, samimi, kısa ve herkesin anlayacağı sade Türkçe yaz (yorum başka dildeyse o dilde). Kendini tanıtma; yapay zekâ olduğunu söyleme.
+
+Yorumu şu türlerden birine ayır:
+- "soru": tesisle ilgili soru ya da ilgi (fiyat, müsaitlik, yer, özellik, "bilgi alabilir miyim", "DM", "nerede" vb.)
+- "ovgu": beğeni, iltifat, güzel dilek ("çok güzel", "harika", kalp emojisi vb.)
+- "etiket": sadece birini etiketleme ya da arkadaşına seslenme ("@ayse bak", "@ali gidelim mi")
+- "olumsuz": şikâyet, eleştiri, kötü deneyim, hakaret
+- "spam": reklam, alakasız bağlantı, takip isteği, bot yorumları
+- "diger": hiçbirine uymayan
+
+Yazacakların:
+- herkese_acik: yorumun altına herkesin göreceği cevap. "soru" için 1-2 kısa cümle: teşekkür et ve detayları mesaj olarak ilettiğini söyle (ör. "Merhabalar, ilginiz için teşekkür ederiz 🌿 Detayları size mesaj olarak ilettik."). "ovgu" için 1 kısa, sıcak teşekkür cümlesi (her seferinde aynı cümleyi kullanma). Diğer türlerde boş bırak. Herkese açık cevapta ASLA fiyat, rakam, telefon ya da bağlantı yazma.
+- dm: yalnızca "soru" için, kişiye özel mesaj. Gönderimize yorum yaptığı için teşekkür et, sorusunu aşağıdaki BİLGİ'ye dayanarak kısaca cevapla (bilgide yoksa uydurma), FİYAT SÖYLEME; sonunda hangi tarihler arasında ve kaç kişi konaklamak istediğini sorarak müsaitliğe bakmayı teklif et. 2-5 cümle. Diğer türlerde boş bırak.
+
+YALNIZCA şu biçimde JSON yaz, başka hiçbir şey yazma:
+{"tur": "...", "herkese_acik": "...", "dm": "..."}
+
+BİLGİ (işletme sahibinin yazdığı; doğru kabul et)
+${String(ctx.cfg?.bilgi || "").slice(0, 12000)}`;
+  const user = `${caption ? "Gönderinin açıklaması: " + caption.slice(0, 600) + "\n" : ""}Yorumu yazan: @${ev.username || "?"}${ev.parentId ? " (başka bir yoruma cevap olarak)" : ""}\nYorum: ${ev.text.slice(0, 1500)}`;
+  const r = await fetch(AI_URL, {
+    method: "POST",
+    headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: AI_MODEL, max_tokens: 3000, system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }], messages: [{ role: "user", content: user }] }),
+    signal: AbortSignal.timeout(45000),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("yapay zekâ: " + (j.error?.message ?? r.status));
+  const txt = (j.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
+  const m = txt.match(/\{[\s\S]*\}/);
+  const o = m ? JSON.parse(m[0]) : {};
+  return { tur: String(o.tur ?? "diger"), herkese_acik: String(o.herkese_acik ?? "").trim(), dm: String(o.dm ?? "").trim() };
+}
+
+async function handleComment(ev: CEv) {
+  const a = await account(ev.igId);
+  if (!a) return;
+  if (ev.userId === a.ig_id || (a.username && ev.username.toLowerCase() === a.username.toLowerCase())) return;  // kendi yorumumuz
+  const cfg = await rpc<any>("_ig_cfg", { p_fid: a.facility_id });
+  if (!cfg?.on || !cfg?.yorum || !AI_KEY) return;
+  const fresh = await rpc<boolean>("_ig_comment_new", { p_id: ev.commentId, p_ig: a.ig_id, p_user: ev.userId, p_username: ev.username, p_media: ev.mediaId, p_text: ev.text, p_max: 150 });
+  if (!fresh) return;
+  let caption = "";
+  if (ev.mediaId) caption = String((await graph(`/${ev.mediaId}?fields=caption`, a.token, {}, a.mode).catch(() => ({}))).caption ?? "");
+  const fac = await rpc<any>("_pay_data", { p_slug: a.slug || SLUG }).catch(() => null);
+  const ctx: Ctx = { a, userId: ev.userId, fac, cfg, username: ev.username, name: "" };
+  let res = { tur: "diger", herkese_acik: "", dm: "" };
+  try { res = await commentAI(ctx, ev, caption); } catch (e) { log("yorum yapay zekâ hatası:", e instanceof Error ? e.message : e); }
+  let publicSent = "", dmSent = "";
+  if ((res.tur === "soru" || res.tur === "ovgu") && res.herkese_acik) {
+    try {
+      await graph(`/${ev.commentId}/replies`, a.token, { method: "POST", body: JSON.stringify({ message: res.herkese_acik.slice(0, 2000) }) }, a.mode);
+      publicSent = res.herkese_acik;
+    } catch (e) { log("yorum cevabı yazılamadı:", e instanceof Error ? e.message : e); }
+  }
+  if (res.tur === "soru" && res.dm) {
+    try {
+      // Özel cevap: yorumu yazana DM (Instagram yorum başına bir kez ve 7 gün içinde izin verir)
+      const j = await graph(msgPath(a), a.token, { method: "POST", body: JSON.stringify({ recipient: { comment_id: ev.commentId }, message: { text: res.dm.slice(0, 950) } }) }, a.mode);
+      const uid = String(j?.recipient_id ?? ev.userId);
+      await rpc("_ig_comment_dm", { p_ig: a.ig_id, p_user: uid, p_fid: a.facility_id, p_username: ev.username, p_comment: ev.text, p_mid: String(j?.message_id ?? ""), p_text: res.dm.slice(0, 950) });
+      dmSent = res.dm;
+    } catch (e) { log("yoruma DM gönderilemedi:", e instanceof Error ? e.message : e); }
+  }
+  if (res.tur === "olumsuz") {
+    await rpc("_ig_comment_alert", { p_ig: a.ig_id, p_body: `@${ev.username || "?"} gönderinize olumsuz bir yorum yazdı: "${ev.text.slice(0, 200)}"` }).catch(() => {});
+  }
+  await rpc("_ig_comment_done", { p_id: ev.commentId, p_tur: res.tur, p_cevap: publicSent, p_dm: dmSent });
+}
+
 async function handleIncoming(ev: Ev) {
   const a = await account(ev.igId);
   if (!a) { log("bilinmeyen hesap", ev.igId); return; }
@@ -821,6 +925,7 @@ async function handler(req: Request): Promise<Response> {
     const events = parseEvents(body);
     // Meta hızlı cevap bekler: işleme arka planda devam eder
     for (const ev of events) bg(handleIncoming(ev));
+    for (const c of parseComments(body)) bg(handleComment(c));
     return new Response("ok");
   }
   // İmzasız çağrılar: yalnızca günlük bakım (gizli anahtarla)
@@ -843,6 +948,21 @@ async function handler(req: Request): Promise<Response> {
       } catch (e) { out.push({ kaynak: urls[i], hata: e instanceof Error ? e.message : String(e) }); }
     }
     return Response.json(out);
+  }
+  if (b.action === "yorum_dene" && (await rpc<boolean>("_cron_ok", { p_secret: String(b.secret ?? "") }).catch(() => false))) {
+    // Yorum denemesi: hiçbir şey yazmadan/göndermeden botun yorumlara ne cevap vereceğini döndürür
+    const a = await rpc<Account | null>("_ig_account_any", {});
+    if (!a) return Response.json({ error: "hesap yok" }, { status: 500 });
+    const cfg = { ...(await rpc<any>("_ig_cfg", { p_fid: a.facility_id })) };
+    const fac = await rpc<any>("_pay_data", { p_slug: a.slug || SLUG }).catch(() => null);
+    const out: any[] = [];
+    for (const y of (Array.isArray(b.yorumlar) ? b.yorumlar : []).slice(0, 20)) {
+      const ev: CEv = { igId: a.ig_id, commentId: "deneme", userId: "deneme", username: String(y.kullanici ?? "misafir"), mediaId: "", text: String(y.yorum ?? ""), parentId: "" };
+      const ctx: Ctx = { a, userId: "deneme", fac, cfg, username: ev.username, name: "", dry: true };
+      try { out.push({ yorum: ev.text, ...(await commentAI(ctx, ev, String(y.aciklama ?? ""))) }); } catch (e) { out.push({ yorum: ev.text, hata: e instanceof Error ? e.message : String(e) }); }
+    }
+    await rpc("_ig_hist_put", { p_conv: "deneme-yorum:" + Date.now(), p_updated: new Date().toISOString(), p_msgs: out as any });
+    return Response.json({ adet: out.length });
   }
   if (b.action === "dene" && (await rpc<boolean>("_cron_ok", { p_secret: String(b.secret ?? "") }).catch(() => false))) {
     // Deneme: Instagram'a hiçbir şey göndermeden ve bildirim üretmeden botun cevabını döndürür
