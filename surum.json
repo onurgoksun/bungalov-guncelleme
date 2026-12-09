@@ -1,20 +1,19 @@
 {
- "build": 92,
- "version": "4.36",
+ "build": 93,
+ "version": "4.37",
  "notes": [
-  "Yeni Asistan sekmesi: Instagram asistanını açıp kapatma, sizi bekleyen müşteriler, son konuşmalar ve asistanın bildikleri tek yerde",
-  "Telefonda sade görünüm: Bugün sekmesi Takvim'in içinde (bugünün yapılacakları en üstte, yazılı Geldi / Çıktı düğmeleri), daha büyük yazılar, daha az düğme",
-  "Bilgisayarda fare ve trackpad ile kaydırma artık yumuşak"
+  "Yeni: Bilge, uygulamanın içindeki danışman baykuş. Köşedeki baykuşa dokunun; rezervasyonlara, doluluğa, fiyatlara ve gelir-gidere bakıp sorularınızı cevaplar, öneriler verir",
+  "Bilge her gün ilk açılışta günün özetini söyler (kaç giriş, kaç çıkış, bekleyen talepler)"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_92_windows.pck",
-  "sha256": "610d02e17e2c5fa334b00608c2e6190953791bc3da0d2cf1ebaccb734c88c734",
-  "size": 4241568
+  "file": "paketler/bungalov_93_windows.pck",
+  "sha256": "3bd93c32dedc4e3be5e85b5aaa51aabc9fd2048f578b1364b8535920feab4e31",
+  "size": 4272016
  },
  "android": {
-  "file": "paketler/bungalov_92_android.pck",
-  "sha256": "610d02e17e2c5fa334b00608c2e6190953791bc3da0d2cf1ebaccb734c88c734",
-  "size": 4241568
+  "file": "paketler/bungalov_93_android.pck",
+  "sha256": "3bd93c32dedc4e3be5e85b5aaa51aabc9fd2048f578b1364b8535920feab4e31",
+  "size": 4272016
  }
 }
