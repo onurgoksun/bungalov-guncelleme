@@ -1,6 +1,6 @@
 update public.records set data = data || jsonb_build_object('bilgi', $b$TESİS
 Labella Bungalov · Memnuniye Mahallesi, Memnuniye Sokak No 132, Sapanca / Sakarya. Ormanın içinde, sakin ve doğayla iç içe. Ağustos 2026'da açıldı.
-5 bağımsız A-frame Deluxe bungalov, her biri yaklaşık 65 m². 4 bungalov yan yana ve ayrı ayrı; kalabalık aileler ve gruplar birden fazla bungalov tutabilir.
+5 bağımsız bungalov, her biri yaklaşık 65 metrekare. 4 bungalov yan yana ve ayrı ayrı; kalabalık aileler ve gruplar birden fazla bungalov tutabilir.
 Konum (Google Haritalar): https://maps.app.goo.gl/y8deTyyZGM7hYtwe9
 Fotoğraf isteyene fotoğrafları kendin gönder (fotograf_gonder aracı); daha fazla fotoğraf ve video için Instagram sayfamıza bakabileceğini söyle. Web sitemiz: labellabungalov.com. Google'da inceleme: https://share.google/HQv7EW0brk5mZFjmi
 Yollar açık, ulaşımda sorun yok. Sapanca merkeze yaklaşık 7 km; temel ihtiyaçlar için yakında market var.
@@ -50,4 +50,4 @@ TANITIM (müşteri sadece selam verip genel bilgi isterse buna benzer, kendi cü
 
 BİLMEDİĞİN KONULAR (sorulursa uydurma; işletme sahibine sorup döneceğini söyle)
 Erken giriş / geç çıkış onayı, organizasyon ve süsleme ücretleri, evcil hayvan koşulları ve ücreti, jakuzi kullanımının ek ücretli olup olmadığı, kahvaltısız fiyat ve alternatif kahvaltı fiyatı.$b$), tx = pg_current_xact_id(), updated_at = now()
- where kind = 'settings' and rec_id = 'instagram_bot' and not deleted returning length(data->>'bilgi') as bilgi;
+ where kind = 'settings' and rec_id = 'instagram_bot' and not deleted returning length(data->>'bilgi') as bilgi, position('A-frame' in data->>'bilgi') aframe;
