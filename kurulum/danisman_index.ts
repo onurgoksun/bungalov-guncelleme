@@ -46,7 +46,7 @@ async function handler(req: Request): Promise<Response> {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return json({ error: "Giriş yapılmamış" }, 401);
   // Kullanıcının tesisini kendi oturumuyla öğren (başka tesisin adına soru sorulamaz)
-  const user = createClient(URL_, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + token } } });
+  const user = createClient(URL_, req.headers.get("apikey") || ANON, { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + token } } });
   const { data: fid, error: fe } = await user.rpc("my_facility");
   if (fe || !fid) return json({ error: "Oturum geçersiz ya da tesise bağlı değil" }, 401);
 
