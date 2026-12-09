@@ -15,6 +15,7 @@ const AI_KEY = env("ANTHROPIC_API_KEY");
 const AI_URL = env("AI_URL", "https://api.anthropic.com/v1/messages");
 const MODEL = env("DANISMAN_MODEL", "claude-sonnet-5-5");
 const LIMIT = Number(env("DANISMAN_GUNLUK", "80"));
+const EFFORT = env("DANISMAN_EFFORT", "low");   // low | medium | high ("" = gönderme)
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, accept, x-client-info, x-supabase-api-version",
@@ -86,15 +87,26 @@ async function handler(req: Request): Promise<Response> {
   ];
   try {
     let cevap = "", durum = "";
+    let useEffort = EFFORT !== "";
     // Boş cevap gelirse bir kez daha dene
     for (let deneme = 0; deneme < 2 && !cevap; deneme++) {
-      const r = await fetch(AI_URL, {
+      // Düşünme payı da max_tokens'a sayılır: geniş tutulur; hızlı cevap için düşük çaba istenir
+      const req0: any = { model: MODEL, max_tokens: 6000, system, messages };
+      if (useEffort) req0.output_config = { effort: EFFORT };
+      let r = await fetch(AI_URL, {
         method: "POST",
         headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model: MODEL, max_tokens: 1200, system, messages }),
+        body: JSON.stringify(req0),
         signal: AbortSignal.timeout(60000),
       });
-      const j = await r.json().catch(() => ({}));
+      let j = await r.json().catch(() => ({}));
+      if (!r.ok && r.status === 400 && useEffort && /output_config|effort/i.test(String(j.error?.message ?? ""))) {
+        useEffort = false;  // model bu ayarı desteklemiyorsa onsuz dene
+        delete req0.output_config;
+        r = await fetch(AI_URL, { method: "POST", headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+          body: JSON.stringify(req0), signal: AbortSignal.timeout(60000) });
+        j = await r.json().catch(() => ({}));
+      }
       if (!r.ok) {
         console.log("[danisman] yapay zekâ hatası", r.status, j.error?.message);
         return json({ error: "Yapay zekâ şu an cevap veremedi (" + (j.error?.message ?? r.status) + ")" }, 502);

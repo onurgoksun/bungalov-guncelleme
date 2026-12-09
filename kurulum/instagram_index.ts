@@ -572,7 +572,7 @@ async function askAI(ctx: Ctx, history: any[], first: boolean): Promise<string> 
     const r = await fetch(AI_URL, {
       method: "POST",
       headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: AI_MODEL, max_tokens: 800, system, tools: TOOLS, messages }),
+      body: JSON.stringify({ model: AI_MODEL, max_tokens: 3000, system, tools: TOOLS, messages }),  // düşünme payı da sayılır
       signal: AbortSignal.timeout(45000),
     });
     const j = await r.json().catch(() => ({}));
