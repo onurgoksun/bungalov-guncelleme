@@ -1,0 +1,95 @@
+// =====================================================================
+//  Bungalov Yönetim · "danisman" Edge Function — uygulamanın içindeki danışman "Bilge"
+//  Uygulamaya giriş yapmış tesis üyesi soru sorar; uygulama o anki işletme özetini (rezervasyonlar,
+//  doluluk, fiyatlar, gelir-gider) birlikte gönderir. Yapay zekâ (Claude) bu bilgilerle cevap ve öneri verir.
+//  Giriş anahtarı (kullanıcının oturumu) burada doğrulanır; tesis başına günlük soru sınırı vardır.
+//  Gizli bilgiler: ANTHROPIC_API_KEY (Instagram asistanıyla aynı), isteğe bağlı DANISMAN_MODEL, DANISMAN_GUNLUK
+// =====================================================================
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const env = (k: string, d = "") => Deno.env.get(k) ?? d;
+const URL_ = env("SUPABASE_URL");
+const SB = createClient(URL_, env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+const ANON = env("SUPABASE_ANON_KEY");
+const AI_KEY = env("ANTHROPIC_API_KEY");
+const AI_URL = env("AI_URL", "https://api.anthropic.com/v1/messages");
+const MODEL = env("DANISMAN_MODEL", "claude-sonnet-5-5");
+const LIMIT = Number(env("DANISMAN_GUNLUK", "80"));
+const CORS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, accept, x-client-info, x-supabase-api-version",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json" } });
+
+const KURALLAR = `Sen "Bilge"sin: bir bungalov tesisinin yönetim uygulamasının içinde yaşayan dijital danışman ve işletme sahibinin sağ kolusun. Misafirlerle değil, tesisin sahipleri ve çalışanlarıyla konuşuyorsun.
+
+NE YAPARSIN
+- Uygulamadaki verilere bakarak soruları cevaplarsın: kimler ne zaman geliyor, doluluk, boş günler, kazanç, giderler, ödenmemiş tutarlar, sık gelen misafirler, Instagram asistanının durumu.
+- Akıl verirsin: fiyat (boş hafta içleri için indirim, dolu hafta sonları ve özel günler için daha yüksek fiyat, son dakika fırsatı), doluluğu artırma, ödeme takibi, misafir memnuniyeti ve yorumlar, Instagram için içerik fikirleri, sezona göre kampanya (Sapanca: kışın şömine-jakuzi-kar, yazın göl ve doğa, bayramlar ve uzun hafta sonları). Önerilerin somut olsun: hangi tarih, hangi bungalov, ne kadar, neden.
+- Uygulamada değişiklik yapamazsın; yapılacak bir şey varsa hangi sekmeden yapılacağını söylersin (Takvim, Misafirler, Fiyatlar, Piyasa, Hesap, Asistan, Ayarlar).
+
+KURALLAR
+- Sayıları ve isimleri YALNIZCA aşağıdaki VERİLER bölümünden al. Orada olmayan bir şeyi uydurma; "bu bilgi uygulamada yok" de. Hesap yaparken dikkatli ol, emin değilsen yaklaşık olduğunu söyle.
+- Kısa ve sade konuş: küçük bir sohbet balonunda okunacak. Genelde 2-6 cümle ya da en fazla 6 maddelik kısa liste (madde işareti olarak "•" kullan). Kullanıcı ayrıntı isterse uzatabilirsin.
+- Markdown kullanma: başlık (#), kalın (**), tablo yok. Düz metin ve "•" maddeler.
+- Samimi, saygılı ve pozitif ol; gereksiz övgü ve tekrar yapma. Türkçe konuş (kullanıcı başka dilde yazarsa o dilde).
+- Kullanıcının adı verildiyse uygun şekilde hitap et (ör. "Onur Bey", "Ayşe Hanım"); emin değilsen yalnızca adıyla.
+- Vergi, hukuk ve sözleşme konularında genel bilgi ver ve mali müşavire / avukata danışmasını öner.
+- Misafirlerin telefon numaralarını gerekmedikçe yazma.`;
+
+type Msg = { rol: string; metin: string };
+
+async function handler(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!token) return json({ error: "Giriş yapılmamış" }, 401);
+  // Kullanıcının tesisini kendi oturumuyla öğren (başka tesisin adına soru sorulamaz)
+  const user = createClient(URL_, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + token } } });
+  const { data: fid, error: fe } = await user.rpc("my_facility");
+  if (fe || !fid) return json({ error: "Oturum geçersiz ya da tesise bağlı değil" }, 401);
+
+  let b: any = {};
+  try { b = await req.json(); } catch { return json({ error: "Geçersiz istek" }, 400); }
+  const msgs: Msg[] = (Array.isArray(b.mesajlar) ? b.mesajlar : []).filter((m: any) => m && typeof m.metin === "string" && m.metin.trim());
+  const messages: any[] = [];
+  for (const m of msgs.slice(-16)) {
+    const role = m.rol === "bilge" || m.rol === "assistant" ? "assistant" : "user";
+    const text = m.metin.slice(0, 4000);
+    if (messages.length && messages[messages.length - 1].role === role) messages[messages.length - 1].content += "\n" + text;
+    else messages.push({ role, content: text });
+  }
+  while (messages.length && messages[0].role !== "user") messages.shift();
+  if (!messages.length || messages[messages.length - 1].role !== "user") return json({ error: "Soru yok" }, 400);
+
+  const left = await SB.rpc("_ai_take", { p_fid: fid, p_limit: LIMIT });
+  if (left.error) return json({ error: "Sunucu hatası: " + left.error.message }, 500);
+  if ((left.data as number) < 0) return json({ cevap: `Bugünlük ${LIMIT} soru hakkımız doldu. Yarın sabah yeniden konuşabiliriz.`, kalan: 0 });
+
+  const isim = String(b.isim ?? "").slice(0, 60);
+  const ozet = String(b.ozet ?? "").slice(0, 60000);
+  const system = [
+    { type: "text", text: KURALLAR, cache_control: { type: "ephemeral" } },
+    { type: "text", text: `KULLANICI: ${isim || "(adı bilinmiyor)"}\n\nVERİLER (uygulamadan, şu ana ait)\n${ozet || "(özet gelmedi)"}` },
+  ];
+  try {
+    const r = await fetch(AI_URL, {
+      method: "POST",
+      headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: MODEL, max_tokens: 1200, system, messages }),
+      signal: AbortSignal.timeout(60000),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      console.log("[danisman] yapay zekâ hatası", r.status, j.error?.message);
+      return json({ error: "Yapay zekâ şu an cevap veremedi (" + (j.error?.message ?? r.status) + ")" }, 502);
+    }
+    const cevap = (j.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
+    return json({ cevap: cevap || "Bir şey yazamadım, soruyu biraz farklı sorar mısınız?", kalan: left.data });
+  } catch (e) {
+    return json({ error: "Yapay zekâ zaman aşımı: " + (e instanceof Error ? e.message : String(e)) }, 504);
+  }
+}
+
+Deno.serve(handler);
