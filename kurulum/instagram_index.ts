@@ -366,7 +366,7 @@ function splitText(t: string, max: number): string[] {
 
 // ---------------------------------------------------------------- araçlar: müsaitlik, doluluk, devret
 type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean; waRanges?: WaRange[]; lastBot?: string; web?: boolean };
-type WaRange = { ci: string; co: string; guests: number; units: number };
+type WaRange = { ci: string; co: string; guests: number; units: number; note?: string };
 
 function bookingLink(ci: string, co: string, units: number, guests: number) {
   const p = new URLSearchParams({ t: SLUG, ci, co });
@@ -386,8 +386,15 @@ function trRange(ci: string, co: string) {
   const a = trDate(ci), b = trDate(co);
   return (ci.slice(0, 4) === co.slice(0, 4) ? a.replace(/ \d{4}$/, "") : a) + " - " + b;
 }
-function waLink(ctx: Ctx, ci: string, co: string, guests: number, units: number) {
-  return waLinkMulti(ctx, [{ ci, co, guests, units }]);
+function waLink(ctx: Ctx, ci: string, co: string, guests: number, units: number, note = "") {
+  return waLinkMulti(ctx, [{ ci, co, guests, units, note }]);
+}
+// Müşterinin söylediği ek ayrıntı (evcil hayvan, bebek, kutlama…) hazır mesaja müşterinin ağzından eklenir
+function cleanNote(v: unknown) {
+  let t = String(v ?? "").replace(/[\r\n]+/g, " ").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
+  if (!t) return "";
+  t = t.charAt(0).toLocaleUpperCase("tr-TR") + t.slice(1);
+  return /[.!?]$/.test(t) ? t : t + ".";
 }
 // Birden fazla tarih aralığı tek hazır mesajda: "29 Aralık - 31 Aralık ve 2 Ocak - 3 Ocak tarihlerinde 3 kişi …"
 function waLinkMulti(ctx: Ctx, rs: WaRange[]) {
@@ -404,6 +411,8 @@ function waLinkMulti(ctx: Ctx, rs: WaRange[]) {
     const list = parts.length === 2 ? parts.join(" ve ") : parts.slice(0, -1).join(", ") + " ve " + parts[parts.length - 1];
     text = `Merhaba ${name}, ${list} tarihlerinde${sameG && sameU ? extra(rs[0].guests, rs[0].units) : ""} konaklama yapmak istiyorum. Fiyat alabilir miyim?`;
   }
+  const notes = [...new Set(rs.map((r) => cleanNote(r.note)).filter(Boolean))];
+  if (notes.length) text = text.replace(/ Fiyat alabilir miyim\?$/, " " + notes.join(" ") + " Fiyat alabilir miyim?");
   return `https://wa.me/${waNumber(ctx.cfg)}?text=${encodeURIComponent(text)}`;
 }
 // Cevapta birden fazla WhatsApp bağlantısı olmasın: hepsini çıkarıp sorulan tüm müsait tarihleri içeren tek bağlantıyı en sona koy
@@ -428,6 +437,7 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
   const ci = String(inp.giris ?? ""), co = String(inp.cikis ?? "");
   const units = Math.min(10, Math.max(1, Math.round(Number(inp.bungalov_sayisi) || 1)));
   const guests = Math.min(50, Math.max(0, Math.round(Number(inp.kisi) || 0)));
+  const ekNot = cleanNote(inp.ek_not);
   if (!DATE_RE.test(ci) || !DATE_RE.test(co)) return { hata: "Tarihler YYYY-AA-GG biçiminde olmalı." };
   if (co <= ci) return { hata: "Çıkış tarihi girişten sonra olmalı." };
   if (ci < todayTR()) return { hata: "Giriş tarihi geçmişte." };
@@ -457,7 +467,9 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
     const dm = (d: string) => trDate(d).replace(/ \d{4}$/, "");
     const offered = inp.onerilen_tarih === true || (!!ctx.lastBot && ctx.lastBot.includes(dm(ci) + " giriş") && ctx.lastBot.includes(dm(co) + " çıkış"));
     const rs = (ctx.waRanges ??= []);
-    if (!rs.some((r) => r.ci === ci && r.co === co)) rs.push({ ci, co, guests, units });
+    const ex = rs.find((r) => r.ci === ci && r.co === co);
+    if (ex) { if (ekNot) ex.note = ekNot; } else rs.push({ ci, co, guests, units, note: ekNot });
+    if (ekNot) for (const r of rs) if (!r.note) r.note = ekNot;
     if (rs.length > 1) {
       return {
         musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, kisi_notu: note,
@@ -470,8 +482,8 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
       musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, kisi_notu: note,
       fiyat: "GİZLİ — rakam söyleme. Cevabın YALNIZCA hazir_cevap metni olsun: [HİTAP] yerine hitabı yaz: sohbetin ilk mesajıysa \"Merhabalar İclal Hanım\" (adı yoksa \"Merhabalar efendim\"), sohbet zaten sürüyorsa tekrar merhaba deme, sadece \"İclal Hanım\" ya da \"Efendim\" yaz, geri kalanını kelimesi kelimesine aynen yaz. Başka hiçbir şey ekleme (özellik, kahvaltı, havuz, açıklama, emoji yok). Müşteri aynı mesajda başka bir şey de sorduysa: mesaja yine [HİTAP] ile başla, hazir_cevap'taki iki cümleyi yaz, ek sorunun cevabını bunlardan sonra ve bağlantıdan önce tek kısa cümleyle ekle; bağlantı her zaman en sonda kalsın.",
       hazir_cevap: offered
-        ? `[HİTAP], ${dm(ci)} giriş, ${dm(co)} çıkış (${n} gece) için fiyatlar dönemsel olarak değişiklik gösterebildiğinden rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim. Mesajınız aşağıdaki bağlantıda hazır, sadece gönder'e basmanız yeterli.\n${waLink(ctx, ci, co, guests, units)}`
-        : `[HİTAP], verdiğiniz tarihlerde müsaitliğimiz var. Fiyatlar dönemsel olarak değişiklik gösterebildiği için rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim.\n${waLink(ctx, ci, co, guests, units)}`,
+        ? `[HİTAP], ${dm(ci)} giriş, ${dm(co)} çıkış (${n} gece) için fiyatlar dönemsel olarak değişiklik gösterebildiğinden rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim. Mesajınız aşağıdaki bağlantıda hazır, sadece gönder'e basmanız yeterli.\n${waLink(ctx, ci, co, guests, units, ekNot)}`
+        : `[HİTAP], verdiğiniz tarihlerde müsaitliğimiz var. Fiyatlar dönemsel olarak değişiklik gösterebildiği için rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim.\n${waLink(ctx, ci, co, guests, units, ekNot)}`,
       ...(offered ? { not: "Bu tarihleri sen önermiştin, müşteri seçti: müsaitliği tekrar söyleme, doğrudan WhatsApp adımına geç (hazir_cevap bunu yapıyor)." } : {}),
     };
   }
@@ -547,6 +559,7 @@ const TOOLS = [
         cikis: { type: "string", description: "Çıkış tarihi YYYY-AA-GG (son gecenin ertesi günü)" },
         bungalov_sayisi: { type: "integer", description: "Kaç bungalov (varsayılan 1)" },
         kisi: { type: "integer", description: "Toplam kişi sayısı (biliniyorsa)" },
+        ek_not: { type: "string", description: "Müşterinin bu konaklama için söylediği önemli ayrıntı varsa (evcil hayvan, bebek/çocuk, doğum günü, evlilik teklifi, erken giriş, özel istek…), WhatsApp'a gidecek hazır mesaja eklenmek üzere MÜŞTERİNİN AĞZINDAN tek kısa cümle. Ör: \"Yanımızda küçük bir köpeğimiz olacak.\" ya da \"Eşimin doğum günü için süsleme rica ediyoruz.\" Önceki mesajlarda söylediyse onu da yaz. Ayrıntı yoksa boş bırak." },
         onerilen_tarih: { type: "boolean", description: "Müşteri, senin daha önce müsait diye önerdiğin tarihlerden birini seçtiyse true" },
       },
       required: ["giris", "cikis"],
@@ -679,7 +692,7 @@ Yaklaşan hafta sonları:
 ${upcomingWeekends()}
 
 ${ctx.web ? "KANAL: Bu konuşma Instagram değil, labellabungalov.com web sitesindeki canlı sohbet penceresinden geliyor. Pencere açılınca ziyaretçiye 'Merhabalar, Labella Bungalov'a hoş geldiniz, size nasıl yardımcı olabiliriz?' karşılaması zaten gösterildi: tekrar merhaba deme, doğrudan soruya geç. 'Instagram'dan gönderdik' gibi Instagram'a özgü ifadeler kullanma; fotoğraflar bu pencerede gösteriliyor. Ziyaretçi sitede olduğu için rezervasyon sayfasından da bahsedebilirsin.\nMÜŞTERİ: web sitesi ziyaretçisi, adı bilinmiyor (adını yazarsa onu kullan, yoksa \"efendim\")" : `MÜŞTERİ: ${ctx.name ? "Instagram profilindeki adı: " + ctx.name : "adı bilinmiyor"}${ctx.username ? " (kullanıcı adı @" + ctx.username + ")" : ""}`}
-${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak (kişi sayısını müşteri söylemediyse kisi alanını boş bırak, uydurma; araç önce kişi sayısını sordurur); müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme. Müşteri senin önerdiğin tarihlerden birini seçerse (\"29 Aralık olsun\", \"onu alayım\", \"29 aralık hakkında alayım\") hangi aralığı kastettiğini önceki mesajından bul (ör. 29 Aralık giriş, 31 Aralık çıkış), musaitlik aracını onerilen_tarih=true ile çağır ve müsaitliği tekrar söylemeden doğrudan WhatsApp adımına geç. Müşteri birden fazla tarih sorarsa her tarih için musaitlik aracını çağır ama hepsine TEK mesajla ve TEK WhatsApp bağlantısıyla cevap ver (aracın son verdiği bağlantı hepsini içerir). Müşteri daha önce bir tarih için bağlantı aldıktan sonra \"bir de\", \"ayrıca\" diye EK bir tarih sorarsa önceki tarihi de musaitlik aracıyla yeniden kontrol et ki tek bağlantıda ikisi birlikte olsun; tarihi değiştiriyorsa (\"onun yerine\") sadece yeni tarihe bak.\n" : ""}
+${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak (kişi sayısını müşteri söylemediyse kisi alanını boş bırak, uydurma; araç önce kişi sayısını sordurur); müşteri sohbette evcil hayvan, bebek, doğum günü, evlilik teklifi, erken giriş gibi bir ayrıntı söylediyse bunu musaitlik aracına ek_not olarak ver ki WhatsApp'a giden hazır mesajda da yazsın; müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme. Müşteri senin önerdiğin tarihlerden birini seçerse (\"29 Aralık olsun\", \"onu alayım\", \"29 aralık hakkında alayım\") hangi aralığı kastettiğini önceki mesajından bul (ör. 29 Aralık giriş, 31 Aralık çıkış), musaitlik aracını onerilen_tarih=true ile çağır ve müsaitliği tekrar söylemeden doğrudan WhatsApp adımına geç. Müşteri birden fazla tarih sorarsa her tarih için musaitlik aracını çağır ama hepsine TEK mesajla ve TEK WhatsApp bağlantısıyla cevap ver (aracın son verdiği bağlantı hepsini içerir). Müşteri daha önce bir tarih için bağlantı aldıktan sonra \"bir de\", \"ayrıca\" diye EK bir tarih sorarsa önceki tarihi de musaitlik aracıyla yeniden kontrol et ki tek bağlantıda ikisi birlikte olsun; tarihi değiştiriyorsa (\"onun yerine\") sadece yeni tarihe bak.\n" : ""}
 REZERVASYON SAYFASI: ${f.on && f.pay?.on ? "Sayfada müsait günler ve fiyat görünür; misafir kapora ya da tamamını kartla öder, ödeme yapılınca rezervasyon kesinleşir." : "Sayfada müsait günler görünür ve misafir talep bırakır; sayfada fiyat görünmez ve online ödeme yoktur. Fiyatı ve kapora bilgisini işletme sahibi WhatsApp'tan ya da buradan iletir; tarihler kapora ödenince kesinleşir."}
 TESİS: ${name} · ${total || 5} bungalov · en az ${Math.max(1, Number(f.pay?.min_nights) || 1)} gece
 WhatsApp: wa.me/${waNumber(ctx.cfg)}
