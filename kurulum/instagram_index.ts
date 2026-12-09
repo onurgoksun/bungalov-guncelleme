@@ -409,9 +409,8 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
     if (!ctx.dry) bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""}${guests ? " · " + guests + " kişi" : ""} · fiyat bekliyor` }));
     return {
       musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, bos_bungalov: free.length, kisi_notu: note,
-      fiyat: "GİZLİ — rakam söyleme. Cevaba \"Müsaitliği kontrol ettim\" gibi sade bir cümleyle başla (müjde vb. abartılı ifade kullanma). Bu tarihlerde müsaitlik olduğunu ve rezervasyon oluşturulabileceğini söyle. Fiyatlarımız döneme göre değişiklik gösterdiği için mağduriyet yaşamaması adına tesisimizin rezervasyon sorumlusuna WhatsApp'tan ulaşabileceğini söyle; bağlantıya dokununca mesajın hazır yazılı açılacağını, sadece gönder'e basmasının yeterli olduğunu ekle. whatsapp_linki'ni mesajının EN SONUNDA, tek başına bir satırda, hiç değiştirmeden ver. Rezervasyon sayfası linki verme.",
-      whatsapp_linki: waLink(ctx, ci, co, guests, units),
-      kisi_bilinmiyor: guests ? undefined : "Kişi sayısı bilinmiyor; bağlantıdaki hazır mesajda kişi sayısı yazmayacak.",
+      fiyat: "GİZLİ — rakam söyleme. Cevabın YALNIZCA hazir_cevap metni olsun: [HİTAP] yerine müşterinin hitabını yaz (ör. \"Merhabalar İclal Hanım\" ya da adı yoksa \"Merhabalar efendim\"), geri kalanını kelimesi kelimesine aynen yaz. Başka hiçbir şey ekleme (özellik, kahvaltı, havuz, açıklama, emoji yok). Müşteri aynı mesajda başka bir şey de sorduysa ona tek kısa cümleyle hazir_cevap'tan ÖNCE cevap ver.",
+      hazir_cevap: `[HİTAP], verdiğiniz tarihlerde müsaitliğimiz var. Fiyatlar dönemsel olarak değişiklik gösterebildiği için rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim.\n${waLink(ctx, ci, co, guests, units)}`,
     };
   }
   if (free.length >= units) {
@@ -604,7 +603,7 @@ Yaklaşan hafta sonları:
 ${upcomingWeekends()}
 
 MÜŞTERİ: ${ctx.name ? "Instagram profilindeki adı: " + ctx.name : "adı bilinmiyor"}${ctx.username ? " (kullanıcı adı @" + ctx.username + ")" : ""}
-${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak; müsaitse aracın söylediği gibi rezervasyon oluşturulabileceğini, fiyatların döneme göre değiştiği için rezervasyon sorumlumuza WhatsApp'tan ulaşabileceğini söyle ve aracın verdiği whatsapp_linki'ni mesajın en sonunda tek başına bir satırda aynen paylaş.\n" : ""}
+${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak; müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme.\n" : ""}
 REZERVASYON SAYFASI: ${f.on && f.pay?.on ? "Sayfada müsait günler ve fiyat görünür; misafir kapora ya da tamamını kartla öder, ödeme yapılınca rezervasyon kesinleşir." : "Sayfada müsait günler görünür ve misafir talep bırakır; sayfada fiyat görünmez ve online ödeme yoktur. Fiyatı ve kapora bilgisini işletme sahibi WhatsApp'tan ya da buradan iletir; tarihler kapora ödenince kesinleşir."}
 TESİS: ${name} · ${total || 5} bungalov · en az ${Math.max(1, Number(f.pay?.min_nights) || 1)} gece
 WhatsApp: wa.me/${waNumber(ctx.cfg)}
