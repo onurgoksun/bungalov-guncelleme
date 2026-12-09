@@ -43,15 +43,25 @@ type Msg = { rol: string; metin: string };
 async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-  if (!token) return json({ error: "Giriş yapılmamış" }, 401);
-  // Kullanıcının tesisini kendi oturumuyla öğren (başka tesisin adına soru sorulamaz)
-  const user = createClient(URL_, req.headers.get("apikey") || ANON, { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + token } } });
-  const { data: fid, error: fe } = await user.rpc("my_facility");
-  if (fe || !fid) return json({ error: "Oturum geçersiz ya da tesise bağlı değil" }, 401);
-
   let b: any = {};
   try { b = await req.json(); } catch { return json({ error: "Geçersiz istek" }, 400); }
+  let fid: string | null = null;
+  if (b.deneme_secret) {
+    // Yönetici denemesi (SQL Editor'den, veritabanındaki gizli anahtarla): verilen tesis kısa adıyla
+    const ok = await SB.rpc("_cron_ok", { p_secret: String(b.deneme_secret) });
+    if (ok.error || ok.data !== true) return json({ error: "yetkisiz" }, 401);
+    const f = await SB.rpc("_pub_facility", { p_slug: String(b.slug ?? "labella") });
+    fid = f.data as string | null;
+    if (!fid) return json({ error: "tesis yok" }, 404);
+  } else {
+    const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+    if (!token) return json({ error: "Giriş yapılmamış" }, 401);
+    // Kullanıcının tesisini kendi oturumuyla öğren (başka tesisin adına soru sorulamaz)
+    const user = createClient(URL_, req.headers.get("apikey") || ANON, { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + token } } });
+    const { data, error: fe } = await user.rpc("my_facility");
+    if (fe || !data) return json({ error: "Oturum geçersiz ya da tesise bağlı değil" }, 401);
+    fid = data as string;
+  }
   const msgs: Msg[] = (Array.isArray(b.mesajlar) ? b.mesajlar : []).filter((m: any) => m && typeof m.metin === "string" && m.metin.trim());
   const messages: any[] = [];
   for (const m of msgs.slice(-16)) {
