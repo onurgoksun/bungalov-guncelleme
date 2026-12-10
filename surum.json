@@ -1,18 +1,18 @@
 {
- "build": 99,
- "version": "4.43",
+ "build": 100,
+ "version": "4.44",
  "notes": [
-  "Asistan sekmesinde web sitesinden yazanların adı görünüyor"
+  "Web sitesi talepleri: 6'dan fazla talep varsa 'Tümünü göster' düğmesiyle hepsi görünüyor."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_99_windows.pck",
-  "sha256": "993ddf9f38ad8a71ff6e1b03f782a52e13ea1360045cc67f531f7205e9273d5a",
-  "size": 4238560
+  "file": "paketler/bungalov_100_windows.pck",
+  "sha256": "4b4f78bd68671a650f2a8d996f7bb84f6b424fd64b2f8bf221b4e26c4f1e672b",
+  "size": 4239280
  },
  "android": {
-  "file": "paketler/bungalov_99_android.pck",
-  "sha256": "993ddf9f38ad8a71ff6e1b03f782a52e13ea1360045cc67f531f7205e9273d5a",
-  "size": 4238560
+  "file": "paketler/bungalov_100_android.pck",
+  "sha256": "4b4f78bd68671a650f2a8d996f7bb84f6b424fd64b2f8bf221b4e26c4f1e672b",
+  "size": 4239280
  }
 }
