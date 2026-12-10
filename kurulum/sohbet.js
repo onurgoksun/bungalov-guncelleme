@@ -124,10 +124,16 @@
       return "\u0000";
     });
     t = t.replace(/(^|\s)wa\.me\/(\d+)/g, function (_, sp, n) { return sp + "https://wa.me/" + n; });
+    // "WhatsApp: 0532 722 25 45" satırı → yeşil düğme; metin içindeki numara → dokunulabilir bağlantı
+    t = t.replace(/(^|\n)\s*WhatsApp\s*:\s*0?\s*532\s*722\s*25\s*45\s*(?=\n|$)/i, function (_, nl) {
+      if (!waBtn) waBtn = '<a class="wa" href="https://wa.me/' + WA + '" target="_blank" rel="noopener">' + ICON.wa + "<span>WhatsApp: 0532 722 25 45</span></a>";
+      return nl + "\u0000";
+    });
+    t = t.replace(/\b0?532 ?722 ?25 ?45\b/g, "\u0001");
     var html = esc(t).replace(/\u0000\s*/g, "").replace(/https?:\/\/[^\s<]+/g, function (u) {
       var clean = u.replace(/[.,!?)]+$/, ""), tail = u.slice(clean.length);
       return '<a href="' + clean + '" target="_blank" rel="noopener">' + clean.replace(/^https?:\/\//, "").replace(/\/$/, "") + "</a>" + tail;
-    }).replace(/\s+$/, "");
+    }).replace(/\u0001/g, '<a href="https://wa.me/' + WA + '" target="_blank" rel="noopener">0532 722 25 45</a>').replace(/\s+$/, "");
     return html + waBtn;
   }
   function scroll() { msgs.scrollTop = msgs.scrollHeight; }
