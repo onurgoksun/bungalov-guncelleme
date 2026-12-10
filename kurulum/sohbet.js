@@ -138,8 +138,8 @@
     // Google sayfası bağlantısı → düğme (adres, yol tarifi, puan ve yorumlar)
     text = String(text).replace(/\s*[:：]?\s*(https:\/\/share\.google\/[A-Za-z0-9]+)\.?/g, function (_, u) {
       if (!gBtn) gBtn = '<a class="gb" href="' + esc(u) + '" target="_blank" rel="noopener"><b>G</b><span>Google\'da aç · adres, yol tarifi, yorumlar</span></a>';
-      return ".";
-    }).replace(/\.\s*\./g, ".");
+      return ".\u0003";
+    }).replace(/\.\u0003\s*\.?/g, ". ").replace(/\u0003/g, "");
     var t = String(text).replace(/https:\/\/wa\.me\/\d+(\?text=\S+)?/g, function (u) {
       if (!waBtn) waBtn = '<a class="wa" href="' + esc(u) + '" target="_blank" rel="noopener">' + ICON.wa + "<span>" + (u.indexOf("?text=") > 0 ? "WhatsApp'tan yazın, mesajınız hazır" : "WhatsApp'tan yazın") + "</span></a>";
       return "\u0000";
