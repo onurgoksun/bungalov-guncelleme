@@ -152,7 +152,7 @@
     var html = esc(t).replace(/\u0000\s*/g, "").replace(/https?:\/\/[^\s<]+/g, function (u) {
       var clean = u.replace(/[.,!?)]+$/, ""), tail = u.slice(clean.length);
       return '<a href="' + clean + '" target="_blank" rel="noopener">' + clean.replace(/^https?:\/\//, "").replace(/\/$/, "") + "</a>" + tail;
-    }).replace(/\u0001/g, '<a href="https://wa.me/' + WA + '" target="_blank" rel="noopener">0532 722 25 45</a>').replace(/\s+$/, "");
+    }).replace(/\u0001/g, '<a href="tel:+' + WA + '">0532 722 25 45</a>').replace(/\s+$/, "");
     return html + waBtn;
   }
   function scroll() { msgs.scrollTop = msgs.scrollHeight; }
