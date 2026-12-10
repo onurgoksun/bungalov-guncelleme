@@ -194,6 +194,10 @@ async function cfgFor(a: Account): Promise<any> {
   c._lab = (a.slug || "") === SLUG;
   return c;
 }
+// Gönderilen her bot cevabı sayılır (aylık kota; paket yoksa Instagram hesabının 100 ücretsiz hakkı)
+function countReply(fid: string, ig: string) {
+  bg(rpc("_ai_reply_add", { p_fid: fid, p_ig: ig }).catch((e) => log("cevap sayılamadı:", e?.message ?? e)));
+}
 // Abonelik ve aylık bütçe kontrolü (Labella sınırsız)
 async function aiState(fid: string): Promise<any> {
   return await rpc<any>("_ai_allowed", { p_fid: fid }).catch((e) => { log("abonelik okunamadı:", e?.message ?? e); return { ok: false, neden: "hata" }; });
@@ -1077,6 +1081,7 @@ async function handleComment(ev: CEv) {
   if (res.tur === "olumsuz") {
     await rpc("_ig_comment_alert", { p_ig: a.ig_id, p_body: `@${ev.username || "?"} gönderinize olumsuz bir yorum yazdı: "${ev.text.slice(0, 200)}"` }).catch(() => {});
   }
+  if (publicSent || dmSent) countReply(a.facility_id, a.ig_id);
   await rpc("_ig_comment_done", { p_id: ev.commentId, p_tur: res.tur, p_cevap: publicSent, p_dm: dmSent });
 }
 
@@ -1103,8 +1108,9 @@ async function handleIncoming(ev: Ev) {
   const st = await aiState(a.facility_id);
   if (!st?.ok) {
     // Paket yok, süresi bitti ya da aylık bütçe doldu: mesaj kaydedilir, işletme sahibine günde bir kez haber verilir
-    const why = st?.neden === "butce_doldu" ? "Bu ayın asistan kullanım hakkı doldu; mesajlara siz cevap verin ya da paketinizi yükseltin."
-      : st?.neden === "sure_doldu" ? "Asistan paketinizin süresi doldu; mesajlar cevapsız kalıyor." : "";
+    const why = st?.neden === "kota_doldu" ? "Bu ayın asistan cevap hakkı doldu; mesajlara siz cevap verin ya da paketinizi yükseltin."
+      : st?.neden === "sure_doldu" ? "Asistan paketinizin süresi doldu; mesajlar cevapsız kalıyor."
+      : st?.neden === "ucretsiz_bitti" ? "Ücretsiz 100 cevap hakkınız doldu. Asistanın cevap vermeye devam etmesi için uygulamadaki Asistan sekmesinden bir paket seçin." : "";
     if (why) await rpc("_ig_alert", { p_ig: a.ig_id, p_body: why }).catch(() => {});
     return;
   }
@@ -1165,6 +1171,7 @@ async function handleIncoming(ev: Ev) {
       const [mid] = await sendText(a, ev.userId, part);
       await rpc("_ig_sent", { p_ig: a.ig_id, p_user: ev.userId, p_mid: mid, p_text: part });
     }
+    countReply(a.facility_id, a.ig_id);
     // Bakanlık doğrulama bağlantısı da kart olarak gider
     const kUrl = (body.match(/https:\/\/vatandas\.ktb\.gov\.tr\/konut-belge\/[0-9-]+/) ?? [""])[0];
     const kCard = cardsOn && !!kUrl;
@@ -1375,7 +1382,7 @@ async function handleWeb(req: Request, b: any): Promise<Response> {
     }
     const newer = await rpc<any>("_ig_claim", { p_ig: WEB_IG, p_user: user, p_after: inc.id, p_max: 1_000_000 });
     if (newer?.skip === "yeni_mesaj") return out({ mesajlar: await fresh(), bekle: true });
-    if (reply) await rpc("_ig_sent", { p_ig: WEB_IG, p_user: user, p_mid: "", p_text: reply });
+    if (reply) { await rpc("_ig_sent", { p_ig: WEB_IG, p_user: user, p_mid: "", p_text: reply }); countReply(a.facility_id, WEB_IG); }
     return out({ mesajlar: await fresh() });
   } finally {
     await rpc("_ig_release", { p_ig: WEB_IG, p_user: user });

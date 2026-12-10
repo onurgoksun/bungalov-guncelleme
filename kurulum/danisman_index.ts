@@ -13,7 +13,7 @@ const SB = createClient(URL_, env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persis
 const ANON = env("SUPABASE_ANON_KEY");
 const AI_KEY = env("ANTHROPIC_API_KEY");
 const AI_URL = env("AI_URL", "https://api.anthropic.com/v1/messages");
-const MODEL = env("DANISMAN_MODEL", "claude-sonnet-5-5");
+const MODEL = env("BILGE_MODEL", "claude-haiku-5-5");   // Haiku 5.5: Sonnet'ten 20 kat ucuz
 const LIMIT = Number(env("DANISMAN_GUNLUK", "80"));
 const EFFORT = env("DANISMAN_EFFORT", "low");   // low | medium | high ("" = gönderme)
 const CORS: Record<string, string> = {
@@ -21,8 +21,8 @@ const CORS: Record<string, string> = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, accept, x-client-info, x-supabase-api-version",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const PRICE_IN = Number(env("AI_PRICE_IN", "2"));     // dolar / milyon token (abonelik bütçesi için)
-const PRICE_OUT = Number(env("AI_PRICE_OUT", "10"));
+// dolar / milyon token (kullanım sayacı için): Haiku 5.5 / Sonnet 5.5
+const [PRICE_IN, PRICE_OUT] = /haiku/.test(MODEL) ? [0.10, 0.50] : [2, 10];
 function aiCost(u: any): number {
   if (!u) return 0;
   return (Number(u.input_tokens ?? 0) * PRICE_IN + Number(u.cache_creation_input_tokens ?? 0) * PRICE_IN * 1.25 +
@@ -86,9 +86,11 @@ async function handler(req: Request): Promise<Response> {
   if (!b.deneme_secret) {
     const st = await SB.rpc("_ai_allowed", { p_fid: fid });
     const o: any = st.data ?? {};
-    if (st.error || !o.ok) {
+    // Bilge yalnızca ücretli pakette (ücretsiz denemede yalnızca Instagram botu)
+    if (!st.error && !o.aktif) o.neden = "plan_yok";
+    if (st.error || !o.aktif || (o.neden && o.neden !== "")) {
       const neden = st.error ? "hata" : String(o.neden ?? "plan_yok");
-      const cevap = neden === "butce_doldu" ? "Bu ayın yapay zekâ kullanım hakkı doldu. Asistan sayfasından paketinizi yükseltebilir ya da gelecek ayı bekleyebilirsiniz."
+      const cevap = neden === "kota_doldu" ? "Bu ayın cevap hakkı doldu. Asistan sayfasından paketinizi yükseltebilir ya da gelecek ayı bekleyebilirsiniz."
         : neden === "sure_doldu" ? "Asistan paketinizin süresi doldu. Asistan sayfasından yenileyince yeniden konuşabiliriz."
         : neden === "hata" ? "Şu an abonelik bilgisine ulaşamadım, biraz sonra tekrar dener misiniz?"
         : "Benimle konuşabilmek için bir asistan paketi gerekiyor. Asistan sayfasından paketleri inceleyebilirsiniz.";
