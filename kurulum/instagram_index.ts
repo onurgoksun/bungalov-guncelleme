@@ -335,6 +335,20 @@ async function sendImage(a: Account, userId: string, url: string): Promise<strin
   const j = await graph(msgPath(a), a.token, { method: "POST", body: JSON.stringify({ recipient: { id: userId }, message: { attachment: { type: "image", payload: { url } } } }) }, a.mode);
   return String(j?.message_id ?? "");
 }
+// WhatsApp düğmeli kart: uzun bağlantı yazı olarak görünmez, müşteri yalnızca "WhatsApp'ı aç" düğmesini görür
+async function sendWaCard(a: Account, userId: string, url: string): Promise<string> {
+  let msg = "";
+  try { msg = new URL(url).searchParams.get("text") ?? ""; } catch { /* */ }
+  const el: any = { title: "WhatsApp'tan yazın", buttons: [{ type: "web_url", url, title: "WhatsApp'ı aç" }] };
+  el.subtitle = (msg ? "Mesajınız hazır: " + msg : "İşletme sahibimize doğrudan yazabilirsiniz.").slice(0, 80);
+  const j = await graph(msgPath(a), a.token, { method: "POST", body: JSON.stringify({ recipient: { id: userId }, message: { attachment: { type: "template", payload: { template_type: "generic", elements: [el] } } } }) }, a.mode);
+  return String(j?.message_id ?? "");
+}
+function waCardOn(cfg: any, username: string) {
+  if (cfg?.wa_kart === true) return true;
+  const testers: string[] = (Array.isArray(cfg?.test_hesaplar) ? cfg.test_hesaplar : []).map((x: any) => String(x).toLowerCase().replace(/^@/, ""));
+  return cfg?.wa_kart !== false && !!username && testers.includes(username.toLowerCase());
+}
 function photoUrls(cfg: any): string[] {
   return (Array.isArray(cfg?.fotolar) ? cfg.fotolar : []).map((x: any) => typeof x === "string" ? x : String(x?.url ?? "")).filter((u: string) => /^https:\/\//.test(u)).slice(0, 6);
 }
@@ -990,9 +1004,23 @@ async function handleIncoming(ev: Ev) {
     // Cevap yazılırken müşteri yeni mesaj attıysa bu cevabı gönderme; yeni mesajı işleyen çağrı hepsine birlikte cevap verir
     const newer = await rpc<any>("_ig_claim", { p_ig: a.ig_id, p_user: ev.userId, p_after: inc.id, p_max: 1_000_000 });
     if (newer?.skip === "yeni_mesaj" || !reply) return;
-    for (const part of splitText(reply, 950)) {
+    // Son satır "WhatsApp: https://wa.me/…" ise (açıksa) düğmeli kart olarak gönder
+    const wm = reply.match(/\n?WhatsApp:\s*(https:\/\/wa\.me\/\S+)\s*$/);
+    const card = wm && waCardOn(cfg, ctx.username) ? wm[1] : "";
+    const body = card ? reply.slice(0, wm!.index).trim() : reply;
+    for (const part of splitText(body, 950)) {
       const [mid] = await sendText(a, ev.userId, part);
       await rpc("_ig_sent", { p_ig: a.ig_id, p_user: ev.userId, p_mid: mid, p_text: part });
+    }
+    if (card) {
+      try {
+        const mid = await sendWaCard(a, ev.userId, card);
+        await rpc("_ig_sent", { p_ig: a.ig_id, p_user: ev.userId, p_mid: mid, p_text: "[WhatsApp düğmesi] " + card });
+      } catch (e) {
+        log("WhatsApp kartı gönderilemedi, bağlantı yazı olarak gidiyor:", e instanceof Error ? e.message : e);
+        const [mid] = await sendText(a, ev.userId, "WhatsApp: " + card);
+        await rpc("_ig_sent", { p_ig: a.ig_id, p_user: ev.userId, p_mid: mid, p_text: "WhatsApp: " + card });
+      }
     }
   } finally {
     await rpc("_ig_release", { p_ig: a.ig_id, p_user: ev.userId });
