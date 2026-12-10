@@ -151,7 +151,7 @@ const VERIFY_TOKEN = env("IG_VERIFY_TOKEN");
 const ENV_TOKEN = env("IG_ACCESS_TOKEN");
 const SLUG = env("IG_SLUG", "labella").toLowerCase();
 const AI_KEY = env("ANTHROPIC_API_KEY");
-const AI_MODEL = env("AI_MODEL", "claude-sonnet-5-5");
+const AI_MODEL = env("BOT_MODEL", "claude-haiku-5-5");   // Haiku 5.5: Sonnet'ten 20 kat ucuz, denemelerde yeterli
 const AI_EFFORT = env("AI_EFFORT", "low");          // düşünme çabası: low | medium | high ("" = gönderme)
 const CACHE = { type: "ephemeral", ttl: env("AI_CACHE_TTL", "1h") };
 // İki tür anahtar desteklenir: "ig" = Instagram girişi (graph.instagram.com, 60 günlük, yenilenir),
@@ -445,7 +445,7 @@ function splitText(t: string, max: number): string[] {
 }
 
 // ---------------------------------------------------------------- araçlar: müsaitlik, doluluk, devret
-type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean; waRanges?: WaRange[]; lastBot?: string; web?: boolean; waUrl?: string; model?: string };
+type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean; waRanges?: WaRange[]; lastBot?: string; web?: boolean; waUrl?: string; model?: string; ktb?: string };
 type WaRange = { ci: string; co: string; guests: number; units: number; note?: string };
 
 function bookingLink(slug: string, ci: string, co: string, units: number, guests: number) {
@@ -747,7 +747,8 @@ async function toolBelge(ctx: Ctx) {
   const dog = `Cevabının son satırına aynen "Doğrulama: ${ktbUrl(ctx.cfg)}" yaz (Bakanlığın resmi doğrulama sayfası; müşteri belgenin onaylı olduğunu kendisi görür).`;
   if (!urls.length && ctx.cfg?._lab === false) return { gonderildi: false, not: "Belge fotoğrafı eklenmemiş. BİLGİ bölümünde belge bilgisi varsa onu söyle, yoksa uydurma; işletme sahibine ileteceğini söyle." };
   if (!urls.length) return { gonderildi: false, not: "Belge fotoğrafı henüz eklenmemiş. Müşteriye kısaca: tüm bungalovlarımızın Kültür ve Turizm Bakanlığı'ndan alınmış Turizm Amaçlı Kiralanan Konut İzin Belgesi var; " + yedek + " " + dog };
-  if (ctx.dry) return { gonderildi: true, adet: urls.length, not: "(deneme: gönderilmedi) Belgeyi gönderdiğini kısaca söyle. " + dog };
+  if (ktbUrl(ctx.cfg)) ctx.ktb = ktbUrl(ctx.cfg);
+  if (ctx.dry) return { gonderildi: true, adet: urls.length, not: "Belge fotoğrafı müşteriye gönderildi. Cevabında belgeyi gönderdiğini kısaca söyle. " + dog };
   if (ctx.web) {
     for (const u of urls) await rpc("_ig_sent", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_mid: "", p_text: PHOTO_MARK + " " + u });
     return { gonderildi: true, adet: urls.length, not: "Belge fotoğrafı sohbet penceresinde gösterildi. Cevabında kısaca belirt; tüm belgeler için " + yedek + " " + dog };
@@ -928,7 +929,9 @@ async function askAI(ctx: Ctx, history: any[], first: boolean): Promise<string> 
     const content = j.content ?? [];
     const uses = content.filter((c: any) => c.type === "tool_use");
     if (j.stop_reason !== "tool_use" || !uses.length) {
-      return await mergeWaLinks(ctx, content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim());
+      let txt = content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
+      if (ctx.ktb && txt && !txt.includes(ctx.ktb)) txt = txt.replace(/\n?WhatsApp:.*$/s, (m) => "\nDoğrulama: " + ctx.ktb + m) + (/\nWhatsApp:/.test(txt) ? "" : "\nDoğrulama: " + ctx.ktb);
+      return await mergeWaLinks(ctx, txt);
     }
     messages.push({ role: "assistant", content });
     const results = [];
