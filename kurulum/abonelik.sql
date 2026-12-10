@@ -27,7 +27,7 @@ alter table public.platform_ayar enable row level security;
 insert into public.platform_ayar (k, v) values ('usd_try', '43') on conflict (k) do nothing;
 
 -- Aylık yapay zekâ kullanımı (dolar cinsinden maliyet; TL'ye kurla çevrilir)
-create table if not exists public.ai_usage (
+create table if not exists public.ai_kullanim (
   facility_id uuid not null references public.facilities(id) on delete cascade,
   ay          text not null,                     -- YYYY-MM (Türkiye saati)
   kaynak      text not null,                     -- instagram | yorum | web | bilge
@@ -35,7 +35,7 @@ create table if not exists public.ai_usage (
   cost_usd    numeric not null default 0,
   primary key (facility_id, ay, kaynak)
 );
-alter table public.ai_usage enable row level security;
+alter table public.ai_kullanim enable row level security;
 
 -- Abonelik talepleri (online ödeme bağlanana kadar merkez elle açar)
 create table if not exists public.plan_requests (
@@ -72,7 +72,7 @@ begin
   select plan, plan_until, ai_unlimited into v_f from public.facilities where id = p_fid;
   if not found then return jsonb_build_object('ok', false, 'neden', 'tesis_yok'); end if;
   select x into v_p from jsonb_array_elements(public.plans()) x where x->>'id' = v_f.plan;
-  v_used := round(coalesce((select sum(cost_usd) from public.ai_usage where facility_id = p_fid and ay = public._this_month()), 0) * public._usd_try(), 2);
+  v_used := round(coalesce((select sum(cost_usd) from public.ai_kullanim where facility_id = p_fid and ay = public._this_month()), 0) * public._usd_try(), 2);
   v_budget := coalesce((v_p->>'butce')::numeric, 0);
   v_active := v_f.ai_unlimited or (v_p is not null and (v_f.plan_until is null or v_f.plan_until >= (now() at time zone 'Europe/Istanbul')::date));
   if not v_active then
@@ -94,10 +94,10 @@ language sql stable security definer set search_path = public as $$ select publi
 -- Bot ve Bilge: bir çağrının maliyetini yazar
 create or replace function public._ai_usage_add(p_fid uuid, p_kaynak text, p_cost_usd numeric) returns void
 language sql security definer set search_path = public as $$
-  insert into public.ai_usage (facility_id, ay, kaynak, calls, cost_usd)
+  insert into public.ai_kullanim (facility_id, ay, kaynak, calls, cost_usd)
   values (p_fid, public._this_month(), left(coalesce(p_kaynak, ''), 20), 1, greatest(coalesce(p_cost_usd, 0), 0))
   on conflict (facility_id, ay, kaynak) do update
-    set calls = ai_usage.calls + 1, cost_usd = ai_usage.cost_usd + excluded.cost_usd
+    set calls = ai_kullanim.calls + 1, cost_usd = ai_kullanim.cost_usd + excluded.cost_usd
 $$;
 
 -- Uygulama: kendi tesisimin abonelik durumu, paketler, bekleyen talep, bağlı Instagram
