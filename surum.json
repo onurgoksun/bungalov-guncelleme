@@ -1,18 +1,18 @@
 {
- "build": 113,
- "version": "4.57",
+ "build": 114,
+ "version": "4.58",
  "notes": [
-  "Üye ol: e-posta doğrulaması kaldırıldı, üyelik 3 adım."
+  "Bungalov penceresi düzeltildi; aynı pencerenin üst üste açılması engellendi."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_113_windows.pck",
-  "sha256": "e7efb7d1044a70f6c7176d4c053fdcab56151013d57883db60c0bff8af8e7ad0",
-  "size": 4328208
+  "file": "paketler/bungalov_114_windows.pck",
+  "sha256": "99846db1569b8ec2c6c6e07e9e1dc22783f821376009037856b265600216c8f6",
+  "size": 4328912
  },
  "android": {
-  "file": "paketler/bungalov_113_android.pck",
-  "sha256": "e7efb7d1044a70f6c7176d4c053fdcab56151013d57883db60c0bff8af8e7ad0",
-  "size": 4328208
+  "file": "paketler/bungalov_114_android.pck",
+  "sha256": "99846db1569b8ec2c6c6e07e9e1dc22783f821376009037856b265600216c8f6",
+  "size": 4328912
  }
 }
