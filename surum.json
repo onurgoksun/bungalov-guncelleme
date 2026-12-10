@@ -1,18 +1,18 @@
 {
- "build": 106,
- "version": "4.50",
+ "build": 107,
+ "version": "4.51",
  "notes": [
-  "Açılışta hatırlanan hesap önce denetlenir: kapatılmış eski kullanıcılar doğrudan giriş ekranına gelir."
+  "Açılış ekranı artık yalnızca giriş formu: kullanıcı adı, şifre, Beni hatırla, Şifreyi göster, Şifremi unuttum, Giriş yap."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_106_windows.pck",
-  "sha256": "53c6305322d39b5c120b1bcf9bd62680b59d17c823332d213096048e78649dd5",
-  "size": 4303664
+  "file": "paketler/bungalov_107_windows.pck",
+  "sha256": "ed0d4f9c6b88cab067fda8d3b13741709500d21c3c32838cdd8e95ca52ece105",
+  "size": 4304112
  },
  "android": {
-  "file": "paketler/bungalov_106_android.pck",
-  "sha256": "53c6305322d39b5c120b1bcf9bd62680b59d17c823332d213096048e78649dd5",
-  "size": 4303664
+  "file": "paketler/bungalov_107_android.pck",
+  "sha256": "ed0d4f9c6b88cab067fda8d3b13741709500d21c3c32838cdd8e95ca52ece105",
+  "size": 4304112
  }
 }
