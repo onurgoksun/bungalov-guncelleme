@@ -20,6 +20,20 @@
     for (var i = 0; i < a.length; i++) s += c[a[i] % c.length];
     return s + Date.now().toString(36);
   }
+  // labellabungalov.com/?wa=<kod>: Instagram/sohbetten verilen kısa bağlantı → WhatsApp'ı hazır mesajla aç
+  var waKod = (location.search.match(/[?&]wa=([a-z0-9]{4,12})(?:&|$)/i) || [])[1];
+  if (waKod) {
+    var ov = document.createElement("div");
+    ov.setAttribute("style", "position:fixed;inset:0;z-index:2147483647;background:#f3ede3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:500 17px Jost,-apple-system,Segoe UI,sans-serif;color:#1f1b16;text-align:center;padding:24px");
+    ov.innerHTML = '<div style="width:44px;height:44px;border:3px solid #ddd3c3;border-top-color:#25d366;border-radius:50%;animation:lbspin 1s linear infinite"></div><div>WhatsApp açılıyor…</div><a id="lbwa" style="color:#b0604f;font-size:15px" href="https://wa.me/' + WA + '">Açılmazsa buraya dokunun</a><style>@keyframes lbspin{to{transform:rotate(360deg)}}</style>';
+    (document.body || document.documentElement).appendChild(ov);
+    fetch(API + "?wa_kod=" + encodeURIComponent(waKod)).then(function (r) { return r.json(); }).then(function (j) {
+      var u = j && j.url && /^https:\/\/wa\.me\//.test(j.url) ? j.url : "https://wa.me/" + WA;
+      var a = document.getElementById("lbwa"); if (a) a.href = u;
+      location.replace(u);
+    }).catch(function () { location.replace("https://wa.me/" + WA); });
+    return;
+  }
   var sid = store(KEY);
   if (!sid || !/^[A-Za-z0-9]{16,40}$/.test(sid)) { sid = newSid(); store(KEY, sid); }
 
@@ -124,6 +138,11 @@
       return "\u0000";
     });
     t = t.replace(/(^|\s)wa\.me\/(\d+)/g, function (_, sp, n) { return sp + "https://wa.me/" + n; });
+    // "WhatsApp: https://labellabungalov.com/?wa=kod" satırı → yeşil düğme (mesajı hazır WhatsApp)
+    t = t.replace(/(^|\n)\s*WhatsApp\s*:\s*(https?:\/\/(?:www\.)?labellabungalov\.com\/\?wa=[a-z0-9]+)\s*(?=\n|$)/i, function (_, nl, u) {
+      if (!waBtn) waBtn = '<a class="wa" href="' + esc(u) + '" target="_blank" rel="noopener">' + ICON.wa + "<span>WhatsApp'tan yazın, mesajınız hazır</span></a>";
+      return nl + "\u0000";
+    });
     // "WhatsApp: 0532 722 25 45" satırı → yeşil düğme; metin içindeki numara → dokunulabilir bağlantı
     t = t.replace(/(^|\n)\s*WhatsApp\s*:\s*0?\s*532\s*722\s*25\s*45\s*(?=\n|$)/i, function (_, nl) {
       if (!waBtn) waBtn = '<a class="wa" href="https://wa.me/' + WA + '" target="_blank" rel="noopener">' + ICON.wa + "<span>WhatsApp: 0532 722 25 45</span></a>";
