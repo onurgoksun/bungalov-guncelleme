@@ -1274,6 +1274,18 @@ async function handler(req: Request): Promise<Response> {
       return new Response(JSON.stringify({ hata: "sunucu" }), { status: 500, headers: webHeaders(req) });
     }
   }
+  if (b.action === "dosya_yukle") {
+    // Tek kullanımlık anahtarla bir JPEG'i herkese açık "ig-foto" deposuna koyar (ör. belge fotoğrafı)
+    const ok = typeof b.anahtar === "string" && b.anahtar.length >= 24 && await rpc<boolean>("_upload_token_use", { p_token: b.anahtar }).catch(() => false);
+    if (!ok) return Response.json({ error: "yetki" }, { status: 403 });
+    const name = String(b.ad ?? "");
+    if (!/^labella-[a-z0-9-]{1,40}\.jpg$/.test(name)) return Response.json({ error: "ad" }, { status: 400 });
+    const bytes = Uint8Array.from(atob(String(b.veri ?? "")), (c) => c.charCodeAt(0));
+    if (bytes.length < 1000 || bytes.length > 3_000_000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return Response.json({ error: "dosya" }, { status: 400 });
+    const up = await SB.storage.from("ig-foto").upload(name, bytes, { contentType: "image/jpeg", upsert: true });
+    if (up.error) return Response.json({ error: up.error.message }, { status: 500 });
+    return Response.json({ url: SB.storage.from("ig-foto").getPublicUrl(name).data.publicUrl, boyut: bytes.length });
+  }
   if (b.action === "foto_hazirla" && (await rpc<boolean>("_cron_ok", { p_secret: String(b.secret ?? "") }).catch(() => false))) {
     // Tesis fotoğraflarını Instagram'ın kabul ettiği JPEG'e çevirip Supabase Storage'a (herkese açık "ig-foto") koyar
     const urls: string[] = Array.isArray(b.urls) ? b.urls.map(String).slice(0, 8) : [];

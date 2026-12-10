@@ -551,3 +551,22 @@ revoke execute on function public._wa_put(text) from public, anon, authenticated
 revoke execute on function public._wa_get(text) from public, anon, authenticated;
 grant execute on function public._wa_put(text) to service_role;
 grant execute on function public._wa_get(text) to service_role;
+
+-- ====================================================================
+-- Tek kullanımlık dosya yükleme anahtarı (tesis fotoğrafı / belge fotoğrafını ig-foto deposuna koymak için)
+-- ====================================================================
+create table if not exists public.upload_tokens (
+  token text primary key,
+  at    timestamptz not null default now()
+);
+alter table public.upload_tokens enable row level security;
+create or replace function public._upload_token_use(p_token text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare ok boolean;
+begin
+  delete from public.upload_tokens where at < now() - interval '1 hour';
+  delete from public.upload_tokens where token = p_token returning true into ok;
+  return coalesce(ok, false);
+end $$;
+revoke execute on function public._upload_token_use(text) from public, anon, authenticated;
+grant execute on function public._upload_token_use(text) to service_role;
