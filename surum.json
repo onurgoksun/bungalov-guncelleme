@@ -1,18 +1,18 @@
 {
- "build": 104,
- "version": "4.48",
+ "build": 105,
+ "version": "4.49",
  "notes": [
-  "Merkez yönetim: merkez hesabı bütün tesisleri, davet kodlarını ve abonelikleri yönetir, destek için tesise girebilir. Her tesis tek hesapla çalışır."
+  "Merkez yönetim ekranı telefona sığacak şekilde düzenlendi; yazı netliği iyileştirildi."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_104_windows.pck",
-  "sha256": "38b2d842b5d749a7d8fc29e978adf90c409a0bbcea8f8e29bdd160e9ad72aabb",
-  "size": 4302896
+  "file": "paketler/bungalov_105_windows.pck",
+  "sha256": "102b6d4ccedd4508a09243bb6f7d6c109ab2123cd0e7d4071155025ceb755d04",
+  "size": 4303296
  },
  "android": {
-  "file": "paketler/bungalov_104_android.pck",
-  "sha256": "38b2d842b5d749a7d8fc29e978adf90c409a0bbcea8f8e29bdd160e9ad72aabb",
-  "size": 4302896
+  "file": "paketler/bungalov_105_android.pck",
+  "sha256": "102b6d4ccedd4508a09243bb6f7d6c109ab2123cd0e7d4071155025ceb755d04",
+  "size": 4303296
  }
 }
