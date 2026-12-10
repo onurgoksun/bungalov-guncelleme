@@ -1218,15 +1218,11 @@ async function connectCallback(url: URL): Promise<Response> {
 // Uygulama tek kullanımlık bir anahtar alır (ig_connect_start) ve /instagram/baglan-basla?s=<anahtar> adresini açar.
 // Sunucu Instagram'ın onay sayfasına yönlendirir; işletme sahibi "İzin ver" deyince Instagram /instagram/ig-baglan'a döner,
 // anahtardan tesis bulunur, kod 60 günlük erişim anahtarına çevrilir ve hesap o tesise bağlanır. Facebook sayfası gerekmez.
-function infoPage(ok: boolean, title: string, msg: string, status = 200): Response {
-  const esc = (t: string) => t.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" } as any)[c]);
-  return new Response(
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>` +
-    `<body style="font-family:system-ui,sans-serif;background:#f6f1ec;color:#2a2420;display:grid;place-items:center;min-height:90vh;margin:0;padding:16px">` +
-    `<div style="max-width:420px;background:#fff;border-radius:18px;padding:28px;text-align:center;box-shadow:0 10px 30px rgba(80,50,30,.12)">` +
-    `<div style="font-size:42px">${ok ? "✅" : "⚠️"}</div><h2 style="margin:8px 0 6px">${esc(title)}</h2>` +
-    `<p style="color:#6b5f57;line-height:1.55">${msg}</p></div></body>`,
-    { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
+// Supabase işlevleri HTML sayfası sunamıyor (düz yazı gösterir): sonuç sayfası GitHub Pages'te, buradan oraya yönlendirilir
+const RESULT_PAGE = env("BAGLANTI_SAYFASI", "https://onurgoksun.github.io/bungalov-guncelleme/baglanti.html");
+function infoPage(ok: boolean, title: string, msg: string, _status = 200): Response {
+  const q = new URLSearchParams({ ok: ok ? "1" : "0", t: title, m: msg.replace(/<[^>]*>/g, "") });
+  return Response.redirect(RESULT_PAGE + "?" + q.toString(), 302);
 }
 
 async function connectStart(url: URL): Promise<Response> {
