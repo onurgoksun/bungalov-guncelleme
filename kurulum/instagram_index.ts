@@ -248,7 +248,7 @@ async function sha16(s: string) {
 
 // ---------------------------------------------------------------- hesap ve erişim anahtarı
 type Mode = "ig" | "fb";
-type Account = { ig_id: string; facility_id: string; slug: string; username: string; token: string; token_at: string | null; env_sig: string; mode: Mode };
+type Account = { ig_id: string; facility_id: string; slug: string; username: string; token: string; token_at: string | null; env_sig: string; mode: Mode; kanal?: string };
 
 async function graph(path: string, token: string, init: RequestInit = {}, mode: Mode = "ig") {
   const r = await fetch(HOST[mode] + "/" + VER + path, {
@@ -291,7 +291,7 @@ async function registerFromEnv(): Promise<Account | null> {
 
 async function account(igId: string): Promise<Account | null> {
   let a = await rpc<Account | null>("_ig_account", { p_ig: igId });
-  if (a && ENV_TOKEN && a.env_sig !== (await sha16(ENV_TOKEN))) a = null;  // Secrets'a yeni anahtar girilmiş
+  if (a && ENV_TOKEN && a.env_sig && a.env_sig !== (await sha16(ENV_TOKEN))) a = null;  // Secrets'a yeni anahtar girilmiş (yalnızca ortamdan kaydedilen hesap)
   if (!a) {
     const r = await registerFromEnv();
     if (r && r.ig_id === igId) a = r;
@@ -834,7 +834,8 @@ function systemPrompt(ctx: Ctx, first: boolean) {
   const name = f.name || "işletmemiz";
   const now = nowTR();
   const total = (f.bungalows ?? []).filter((b: any) => !b.archived).length;
-  const fixed = `${name}'un Instagram mesajlarını işletme adına cevaplıyorsun. İşletmenin ağzından, "biz" diliyle (ör. "bungalovlarımız", "size yardımcı olalım") sıcak ve samimi yazarsın.
+  const kanalAd = ctx.a?.kanal === "messenger" ? "Facebook sayfası (Messenger)" : "Instagram";
+  const fixed = `${name}'un ${kanalAd} mesajlarını işletme adına cevaplıyorsun. İşletmenin ağzından, "biz" diliyle (ör. "bungalovlarımız", "size yardımcı olalım") sıcak ve samimi yazarsın.
 
 KİMLİK
 - Kendini tanıtma; yapay zekâ, bot ya da dijital asistan olduğunu kendiliğinden söyleme. Kendine insan adı da uydurma, "ben ... " diye bir kişi gibi tanıtma.
@@ -984,9 +985,10 @@ async function askAI(ctx: Ctx, history: any[], first: boolean): Promise<string> 
 // ---------------------------------------------------------------- mesaj işleme
 // Müşterinin Instagram adını ve kullanıcı adını alır (hitap için)
 async function fetchProfile(a: Account, userId: string) {
-  for (const fields of ["name,username", "username", "name"]) {
+  for (const fields of a.kanal === "messenger" ? ["name", "first_name,last_name"] : ["name,username", "username", "name"]) {
     try {
       const u = await graph(`/${userId}?fields=${fields}`, a.token, {}, a.mode);
+      if (!u.name && (u.first_name || u.last_name)) u.name = [u.first_name, u.last_name].filter(Boolean).join(" ");
       if (u.name || u.username) {
         await rpc("_ig_set_profile", { p_ig: a.ig_id, p_user: userId, p_username: String(u.username ?? ""), p_name: String(u.name ?? "") });
         return;
@@ -1248,7 +1250,57 @@ async function handleIncoming(ev: Ev) {
 // Meta "Unified login" bağlantısı: işletme yetkilisi Meta'nın giriş adresini açıp onaylar, Meta buraya
 // bir kod ile döner; sunucu kodu süresiz anahtarla değiştirip veritabanına kaydeder (anahtarı kimse kopyalamaz).
 // Yalnızca veritabanında izin verilmiş Instagram hesabı (ig_allowed) bağlanabilir.
+// ---------------------------------------------------------------- Facebook sayfası (Messenger) bağlantısı
+// Uygulama ig_connect_start'tan tek kullanımlık anahtar alır ve /instagram/fb-baglan-basla?s=<anahtar> açar.
+// Facebook onay sayfasından /instagram/baglan'a "m.<anahtar>" durumuyla dönülür; sayfa anahtarı süresizdir.
+async function fbConnectStart(url: URL): Promise<Response> {
+  const s = String(url.searchParams.get("s") ?? "");
+  if (!/^[a-f0-9]{40,80}$/.test(s)) return infoPage(false, "Bağlantı adresi geçersiz", "Uygulamadaki \"Facebook'u bağla\" düğmesine yeniden basın.", 400);
+  if (!APP_SECRET) return infoPage(false, "Facebook bağlantısı henüz hazır değil", "Lütfen daha sonra tekrar deneyin.", 503);
+  const q = new URLSearchParams({ client_id: META_APP_ID, redirect_uri: CONNECT_URI, response_type: "code", state: "m." + s,
+    scope: "pages_show_list,pages_messaging,pages_manage_metadata" });
+  return Response.redirect(`https://www.facebook.com/${VER}/dialog/oauth?` + q.toString(), 302);
+}
+async function fbConnectFinish(code: string, nonce: string): Promise<Response> {
+  const take = await rpc<{ facility_id: string; slug: string } | null>("_ig_connect_take", { p_nonce: nonce }).catch(() => null);
+  if (!take?.facility_id) return infoPage(false, "Bağlantının süresi doldu", "Uygulamadaki \"Facebook'u bağla\" düğmesine yeniden basın.", 400);
+  try {
+    const q = new URLSearchParams({ client_id: META_APP_ID, client_secret: APP_SECRET, redirect_uri: CONNECT_URI, code });
+    const r = await fetch(HOST.fb + "/" + VER + "/oauth/access_token?" + q.toString(), { signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) throw new Error(j.error?.message ?? "HTTP " + r.status);
+    // Uzun süreli kullanıcı anahtarından alınan sayfa anahtarı süresizdir
+    const q2 = new URLSearchParams({ grant_type: "fb_exchange_token", client_id: META_APP_ID, client_secret: APP_SECRET, fb_exchange_token: String(j.access_token) });
+    const r2 = await fetch(HOST.fb + "/" + VER + "/oauth/access_token?" + q2.toString(), { signal: AbortSignal.timeout(15000) });
+    const j2 = await r2.json().catch(() => ({}));
+    const userToken = String(j2.access_token ?? j.access_token);
+    const pages: any[] = (await graph("/me/accounts?fields=id,name,access_token&limit=50", userToken, {}, "fb")).data ?? [];
+    if (!pages.length) return infoPage(false, "Facebook sayfası bulunamadı", "Bu Facebook hesabının yönettiği bir işletme sayfası yok ya da izin verirken sayfa seçilmedi. Tekrar deneyip sayfanızı seçin.", 400);
+    // Birden fazla sayfa varsa işletme adına en çok benzeyeni seç
+    const fac = await rpc<any>("_fac_data", { p_fid: take.facility_id }).catch(() => null);
+    const want = String(fac?.name ?? "").toLocaleLowerCase("tr");
+    const score = (n: string) => want ? want.split(/\s+/).filter((w) => w.length > 2 && n.toLocaleLowerCase("tr").includes(w)).length : 0;
+    const pg = pages.slice().sort((x, y) => score(String(y.name)) - score(String(x.name)))[0];
+    await rpc("_ig_account_set", { p_ig: String(pg.id), p_fid: take.facility_id, p_slug: take.slug, p_username: String(pg.name ?? ""),
+      p_token: String(pg.access_token), p_env_sig: "", p_refreshed: true, p_mode: "fb", p_kanal: "messenger" });
+    let subOk = true;
+    await graph(`/${pg.id}/subscribed_apps?subscribed_fields=messages,messaging_postbacks,message_echoes`, String(pg.access_token), { method: "POST" }, "fb")
+      .catch((e) => { subOk = false; log("sayfa aboneliği:", e.message); });
+    const diger = pages.length > 1 ? ` Hesabınızda ${pages.length} sayfa vardı; asistan "${String(pg.name)}" sayfasına bağlandı.` : "";
+    return infoPage(true, "Facebook sayfası bağlandı", `"${String(pg.name ?? "")}" sayfasına gelen Messenger mesajlarına artık asistanınız cevap verecek.${diger}${subOk ? "" : " (Mesaj bildirimi birkaç dakika içinde etkinleşecek.)"} Uygulamaya dönebilirsiniz.`);
+  } catch (e) {
+    log("Facebook girişi hatası:", e instanceof Error ? e.message : e);
+    return infoPage(false, "Bağlanamadı", "Facebook ile bağlantı kurulamadı. Sayfanızın yöneticisi olduğunuz hesapla tekrar deneyin.", 400);
+  }
+}
+
 async function connectCallback(url: URL): Promise<Response> {
+  const st = String(url.searchParams.get("state") ?? "");
+  if (st.startsWith("m.")) {
+    const c = url.searchParams.get("code") ?? "";
+    if (!c) return infoPage(false, "Bağlanmadı", "Facebook'ta izin verilmedi. Uygulamaya dönüp yeniden deneyebilirsiniz.", 400);
+    return await fbConnectFinish(c, st.slice(2));
+  }
   const page = (ok: boolean, msg: string) => new Response(
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Instagram bağlantısı</title>` +
     `<body style="font-family:system-ui,sans-serif;background:#faf7f2;color:#1d2a22;display:grid;place-items:center;min-height:90vh;margin:0;padding:16px">` +
@@ -1458,6 +1510,7 @@ async function handler(req: Request): Promise<Response> {
     return new Response(WIDGET_JS, { headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" } });
   }
   if (req.method === "GET" && url.pathname.endsWith("/baglan")) return await connectCallback(url);
+  if (req.method === "GET" && url.pathname.endsWith("/fb-baglan-basla")) return await fbConnectStart(url);
   if (req.method === "GET" && url.pathname.endsWith("/baglan-basla")) return await connectStart(url);
   if (req.method === "GET" && url.pathname.endsWith("/ig-baglan")) return await connectFinish(url);
   if (req.method === "GET") {
@@ -1479,11 +1532,11 @@ async function handler(req: Request): Promise<Response> {
     if (!okSig) return new Response("bad signature", { status: 401 });
     let body: any = {};
     try { body = JSON.parse(raw); } catch { return new Response("ok"); }
-    if (body.object !== "instagram") return new Response("ok");
+    if (body.object !== "instagram" && body.object !== "page") return new Response("ok");
     const events = parseEvents(body);
     // Meta hızlı cevap bekler: işleme arka planda devam eder
     for (const ev of events) bg(handleIncoming(ev));
-    for (const c of parseComments(body)) bg(handleComment(c));
+    if (body.object === "instagram") for (const c of parseComments(body)) bg(handleComment(c));
     return new Response("ok");
   }
   // İmzasız çağrılar: web sohbeti ve günlük bakım (gizli anahtarla)
