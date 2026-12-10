@@ -78,6 +78,8 @@
     ".fotos a:hover img{transform:scale(1.04)}",
     ".wa{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:10px;padding:12px 14px;background:#25d366;color:#fff!important;text-decoration:none!important;font-size:15px;font-weight:500;white-space:normal}",
     ".wa:hover{background:#1fbd5a}.wa svg{width:20px;height:20px;flex:none}",
+    ".gb{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:10px;padding:11px 14px;background:#fff;color:#1f1b16!important;border:1px solid #ddd3c3;text-decoration:none!important;font-size:15px;white-space:normal}",
+    ".gb:hover{border-color:#c9786a}.gb b{font-weight:600;color:#4285f4}",
     ".typing{align-self:flex-start;background:#faf7f2;border:1px solid #e3dacb;padding:14px 16px;display:flex;gap:5px}",
     ".typing span{width:7px;height:7px;border-radius:50%;background:#b8a995;animation:b 1.2s infinite}",
     ".typing span:nth-child(2){animation-delay:.15s}.typing span:nth-child(3){animation-delay:.3s}",
@@ -132,11 +134,17 @@
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function render(text) {
-    var waBtn = "";
+    var waBtn = "", gBtn = "";
+    // Google sayfası bağlantısı → düğme (adres, yol tarifi, puan ve yorumlar)
+    text = String(text).replace(/\s*[:：]?\s*(https:\/\/share\.google\/[A-Za-z0-9]+)\.?/g, function (_, u) {
+      if (!gBtn) gBtn = '<a class="gb" href="' + esc(u) + '" target="_blank" rel="noopener"><b>G</b><span>Google\'da aç · adres, yol tarifi, yorumlar</span></a>';
+      return ".";
+    }).replace(/\.\s*\./g, ".");
     var t = String(text).replace(/https:\/\/wa\.me\/\d+(\?text=\S+)?/g, function (u) {
       if (!waBtn) waBtn = '<a class="wa" href="' + esc(u) + '" target="_blank" rel="noopener">' + ICON.wa + "<span>" + (u.indexOf("?text=") > 0 ? "WhatsApp'tan yazın, mesajınız hazır" : "WhatsApp'tan yazın") + "</span></a>";
       return "\u0000";
     });
+    t = t.replace(/(^|\n)[ \t]*WhatsApp[ \t]*:[ \t]*\u0000/gi, "$1\u0000");
     t = t.replace(/(^|\s)wa\.me\/(\d+)/g, function (_, sp, n) { return sp + "https://wa.me/" + n; });
     // "WhatsApp: https://labellabungalov.com/?wa=kod" satırı → yeşil düğme (mesajı hazır WhatsApp)
     t = t.replace(/(^|\n)\s*WhatsApp\s*:\s*(https?:\/\/(?:www\.)?labellabungalov\.com\/\?wa=[a-z0-9]+)\s*(?=\n|$)/i, function (_, nl, u) {
@@ -153,7 +161,7 @@
       var clean = u.replace(/[.,!?)]+$/, ""), tail = u.slice(clean.length);
       return '<a href="' + clean + '" target="_blank" rel="noopener">' + clean.replace(/^https?:\/\//, "").replace(/\/$/, "") + "</a>" + tail;
     }).replace(/\u0001/g, '<a href="tel:+' + WA + '">0532 722 25 45</a>').replace(/\s+$/, "");
-    return html + waBtn;
+    return html + gBtn + waBtn;
   }
   function scroll() { msgs.scrollTop = msgs.scrollHeight; }
   function bubble(m) {
