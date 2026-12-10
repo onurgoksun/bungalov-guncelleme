@@ -152,6 +152,8 @@ const ENV_TOKEN = env("IG_ACCESS_TOKEN");
 const SLUG = env("IG_SLUG", "labella").toLowerCase();
 const AI_KEY = env("ANTHROPIC_API_KEY");
 const AI_MODEL = env("AI_MODEL", "claude-sonnet-5-5");
+const AI_EFFORT = env("AI_EFFORT", "low");          // düşünme çabası: low | medium | high ("" = gönderme)
+const CACHE = { type: "ephemeral", ttl: env("AI_CACHE_TTL", "1h") };
 // İki tür anahtar desteklenir: "ig" = Instagram girişi (graph.instagram.com, 60 günlük, yenilenir),
 // "fb" = Meta'nın yeni uygulamalardaki "Unified login" sistem kullanıcısı anahtarı (graph.facebook.com, süresiz)
 const VER = env("IG_API_VERSION", "v25.0");
@@ -170,16 +172,21 @@ const PRICE_OUT = Number(env("AI_PRICE_OUT", "10"));
 const IG_LOGIN_APP_ID = env("IG_LOGIN_APP_ID");
 const IG_LOGIN_SECRET = env("IG_LOGIN_SECRET");
 const IG_CONNECT_URI = env("SUPABASE_URL") + "/functions/v1/instagram/ig-baglan";
-function aiCost(u: any): number {
+// Dolar / milyon token (Anthropic fiyat listesi): [girdi, çıktı]
+const PRICES: Record<string, [number, number]> = { haiku: [0.10, 0.50], sonnet: [PRICE_IN, PRICE_OUT], opus: [5, 25] };
+function aiCost(u: any, model = AI_MODEL): number {
   if (!u) return 0;
-  const inp = Number(u.input_tokens ?? 0), out = Number(u.output_tokens ?? 0);
-  const cw = Number(u.cache_creation_input_tokens ?? 0), cr = Number(u.cache_read_input_tokens ?? 0);
-  return (inp * PRICE_IN + cw * PRICE_IN * 1.25 + cr * PRICE_IN * 0.1 + out * PRICE_OUT) / 1_000_000;
+  const [pi, po] = PRICES[/haiku/.test(model) ? "haiku" : /opus/.test(model) ? "opus" : "sonnet"];
+  const inp = Number(u.input_tokens ?? 0), out = Number(u.output_tokens ?? 0), cr = Number(u.cache_read_input_tokens ?? 0);
+  const cc = u.cache_creation ?? {};
+  const cw1h = Number(cc.ephemeral_1h_input_tokens ?? 0);
+  const cw5m = cc.ephemeral_5m_input_tokens != null ? Number(cc.ephemeral_5m_input_tokens) : Math.max(0, Number(u.cache_creation_input_tokens ?? 0) - cw1h);
+  return (inp * pi + cw5m * pi * 1.25 + cw1h * pi * 2 + cr * pi * 0.1 + out * po) / 1_000_000;
 }
 // Her yapay zekâ çağrısının maliyeti tesisin aylık kullanımına yazılır
-function track(fid: string, kaynak: string, usage: any) {
+function track(fid: string, kaynak: string, usage: any, model = AI_MODEL) {
   if (!fid) return;
-  bg(rpc("_ai_usage_add", { p_fid: fid, p_kaynak: kaynak, p_cost_usd: aiCost(usage) }).catch((e) => log("kullanım yazılamadı:", e?.message ?? e)));
+  bg(rpc("_ai_usage_add", { p_fid: fid, p_kaynak: kaynak, p_cost_usd: aiCost(usage, model) }).catch((e) => log("kullanım yazılamadı:", e?.message ?? e)));
 }
 // Asistan ayarları (+ Labella'ya özel varsayılanların bu tesiste geçerli olup olmadığı)
 async function cfgFor(a: Account): Promise<any> {
@@ -438,7 +445,7 @@ function splitText(t: string, max: number): string[] {
 }
 
 // ---------------------------------------------------------------- araçlar: müsaitlik, doluluk, devret
-type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean; waRanges?: WaRange[]; lastBot?: string; web?: boolean; waUrl?: string };
+type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean; waRanges?: WaRange[]; lastBot?: string; web?: boolean; waUrl?: string; model?: string };
 type WaRange = { ci: string; co: string; guests: number; units: number; note?: string };
 
 function bookingLink(slug: string, ci: string, co: string, units: number, guests: number) {
@@ -834,19 +841,20 @@ KURALLAR
 
 EN ÖNEMLİ KURAL — UYDURMA YOK
 Giriş-çıkış saati, fiyat, ücret, indirim, kural (evcil hayvan, sigara, ziyaretçi vb.), mesafe, süre, hizmet, menü gibi her somut bilgiyi YALNIZCA aşağıdaki BİLGİ bölümünde ya da araç sonucunda açıkça yazıyorsa söyle. "Genelde", "standart olarak", "çoğu tesiste" diye tahmin yürütme; otel/bungalov sektöründe yaygın olan saatleri ya da kuralları varsayma. Bilgi yoksa: "Bu konuyu işletme sahibimize sorup hemen size dönelim" de ve devret aracını sustur=false ile çağır. Yanlış bilgi vermek, bilgi vermemekten çok daha kötüdür.`;
+  const stable = `${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak (kişi sayısını müşteri söylemediyse kisi alanını boş bırak, uydurma; araç önce kişi sayısını sordurur); müşteri sohbette evcil hayvan, bebek, doğum günü, evlilik teklifi, erken giriş gibi bir ayrıntı söylediyse bunu musaitlik aracına ek_not olarak ver (WhatsApp'a giden hazır mesaja ve işletme sahibine giden bildirime eklenir); müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme. Müşteri senin önerdiğin tarihlerden birini seçerse (\"29 Aralık olsun\", \"onu alayım\", \"29 aralık hakkında alayım\") hangi aralığı kastettiğini önceki mesajından bul (ör. 29 Aralık giriş, 31 Aralık çıkış), musaitlik aracını onerilen_tarih=true ile çağır ve müsaitliği tekrar söylemeden doğrudan WhatsApp adımına geç. Müşteri birden fazla tarih sorarsa her tarih için musaitlik aracını çağır ama hepsine TEK mesajla ve TEK WhatsApp bağlantısıyla cevap ver (aracın son verdiği bağlantı hepsini içerir). Müşteri daha önce bir tarih için cevap aldıktan sonra \"bir de\", \"ayrıca\" diye EK bir tarih sorarsa önceki tarihi de musaitlik aracıyla yeniden kontrol et ki tek cevapta ikisi birlikte olsun; tarihi değiştiriyorsa (\"onun yerine\") sadece yeni tarihe bak.\n" : ""}
+REZERVASYON SAYFASI: ${f.on && f.pay?.on ? "Sayfada müsait günler ve fiyat görünür; misafir kapora ya da tamamını kartla öder, ödeme yapılınca rezervasyon kesinleşir." : "Sayfada müsait günler görünür ve misafir talep bırakır; sayfada fiyat görünmez ve online ödeme yoktur. Fiyatı ve kapora bilgisini işletme sahibi WhatsApp'tan ya da buradan iletir; tarihler kapora ödenince kesinleşir."}
+TESİS: ${name} · ${total || 5} bungalov · en az ${Math.max(1, Number(f.pay?.min_nights) || 1)} gece
+${waNumber(ctx.cfg) ? 'WhatsApp ve telefon: cevabının son satırına "WhatsApp:" yazarsan bağlantı otomatik eklenir; numarayı ya da bağlantıyı kendin yazma.' : "WHATSAPP: İşletmenin WhatsApp numarası girilmemiş. Müşteriyi WhatsApp'a yönlendirme, \"WhatsApp:\" satırı yazma; konuşmayı buradan sürdür, gerekirse devret aracıyla işletme sahibine ilet."}${googleUrl(ctx.cfg) ? "\nGOOGLE SAYFAMIZ (adres, yol tarifi, arama, WhatsApp, puan ve yorumlar): " + googleUrl(ctx.cfg) : ""}
+
+BİLGİ (işletme sahibinin yazdığı; doğru kabul et)
+${String(ctx.cfg?.bilgi || "").slice(0, 12000) || "(henüz bilgi girilmemiş: genel sorularda işletmeye devret)"}`;
   const dyn = `BUGÜN: ${pretty(todayTR())} (${todayTR()}), Türkiye saati ${String(now.getUTCHours()).padStart(2, "0")}:${String(now.getUTCMinutes()).padStart(2, "0")}.
 Yaklaşan hafta sonları:
 ${upcomingWeekends()}
 
 ${ctx.web ? "KANAL: Bu konuşma Instagram değil, labellabungalov.com web sitesindeki canlı sohbet penceresinden geliyor. Pencere açılınca ziyaretçiye 'Merhabalar, Labella Bungalov'a hoş geldiniz, size nasıl yardımcı olabiliriz?' karşılaması zaten gösterildi: tekrar merhaba deme, doğrudan soruya geç. 'Instagram'dan gönderdik' gibi Instagram'a özgü ifadeler kullanma; fotoğraflar bu pencerede gösteriliyor. Ziyaretçi sitede olduğu için rezervasyon sayfasından da bahsedebilirsin.\nMÜŞTERİ: web sitesi ziyaretçisi" + (ctx.name ? ", sohbet penceresine yazdığı adı: " + ctx.name + " (hitapta adını kullan: \"Ayşe Hanım\" / \"Mehmet Bey\"; cinsiyet anlaşılmıyorsa adı ve soyadıyla ya da \"efendim\")" : ", adı bilinmiyor (\"efendim\" de)") : `MÜŞTERİ: ${ctx.name ? "Instagram profilindeki adı: " + ctx.name : "adı bilinmiyor"}${ctx.username ? " (kullanıcı adı @" + ctx.username + ")" : ""}`}
-${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak (kişi sayısını müşteri söylemediyse kisi alanını boş bırak, uydurma; araç önce kişi sayısını sordurur); müşteri sohbette evcil hayvan, bebek, doğum günü, evlilik teklifi, erken giriş gibi bir ayrıntı söylediyse bunu musaitlik aracına ek_not olarak ver (WhatsApp'a giden hazır mesaja ve işletme sahibine giden bildirime eklenir); müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme. Müşteri senin önerdiğin tarihlerden birini seçerse (\"29 Aralık olsun\", \"onu alayım\", \"29 aralık hakkında alayım\") hangi aralığı kastettiğini önceki mesajından bul (ör. 29 Aralık giriş, 31 Aralık çıkış), musaitlik aracını onerilen_tarih=true ile çağır ve müsaitliği tekrar söylemeden doğrudan WhatsApp adımına geç. Müşteri birden fazla tarih sorarsa her tarih için musaitlik aracını çağır ama hepsine TEK mesajla ve TEK WhatsApp bağlantısıyla cevap ver (aracın son verdiği bağlantı hepsini içerir). Müşteri daha önce bir tarih için cevap aldıktan sonra \"bir de\", \"ayrıca\" diye EK bir tarih sorarsa önceki tarihi de musaitlik aracıyla yeniden kontrol et ki tek cevapta ikisi birlikte olsun; tarihi değiştiriyorsa (\"onun yerine\") sadece yeni tarihe bak.\n" : ""}
-REZERVASYON SAYFASI: ${f.on && f.pay?.on ? "Sayfada müsait günler ve fiyat görünür; misafir kapora ya da tamamını kartla öder, ödeme yapılınca rezervasyon kesinleşir." : "Sayfada müsait günler görünür ve misafir talep bırakır; sayfada fiyat görünmez ve online ödeme yoktur. Fiyatı ve kapora bilgisini işletme sahibi WhatsApp'tan ya da buradan iletir; tarihler kapora ödenince kesinleşir."}
-TESİS: ${name} · ${total || 5} bungalov · en az ${Math.max(1, Number(f.pay?.min_nights) || 1)} gece
-${waNumber(ctx.cfg) ? 'WhatsApp ve telefon: cevabının son satırına "WhatsApp:" yazarsan bağlantı otomatik eklenir; numarayı ya da bağlantıyı kendin yazma.' : "WHATSAPP: İşletmenin WhatsApp numarası girilmemiş. Müşteriyi WhatsApp'a yönlendirme, \"WhatsApp:\" satırı yazma; konuşmayı buradan sürdür, gerekirse devret aracıyla işletme sahibine ilet."}${googleUrl(ctx.cfg) ? "\nGOOGLE SAYFAMIZ (adres, yol tarifi, arama, WhatsApp, puan ve yorumlar): " + googleUrl(ctx.cfg) : ""}
-${first ? "\nBu müşteriyle ilk konuşman: cevabına sıcak bir selamla başla (adıyla hitap ederek, ör. \"Merhabalar Ayşe Hanım,\"), kendini tanıtma, sonra doğrudan soruyu cevapla." : ""}
+${first ? "\nBu müşteriyle ilk konuşman: cevabına sıcak bir selamla başla (adıyla hitap ederek, ör. \"Merhabalar Ayşe Hanım,\"), kendini tanıtma, sonra doğrudan soruyu cevapla." : ""}`;
 
-BİLGİ (işletme sahibinin yazdığı; doğru kabul et)
-${String(ctx.cfg?.bilgi || "").slice(0, 12000) || "(henüz bilgi girilmemiş: genel sorularda işletmeye devret)"}`;
   // Labella dışındaki tesisler: Labella'ya özel kurallar (belge adı, kişi sınırı, Google sayfası) genelleştirilir
   let rules = fixed;
   if (ctx.cfg?._lab === false) {
@@ -856,8 +864,11 @@ ${String(ctx.cfg?.bilgi || "").slice(0, 12000) || "(henüz bilgi girilmemiş: ge
       return l;
     }).filter((l) => l !== "").join("\n").replace("bir bungalov 5 kişiye kadar alır, bu zaten normaldir. ", "");
   }
+  // Kurallar ve tesis bilgisi her mesajda aynı: 1 saatlik önbellekte tutulur (tekrar gönderimi ~20 kat ucuz).
+  // Yalnızca tarih ve müşteri bilgisi her seferinde tam fiyatla gider.
   return [
-    { type: "text", text: rules, cache_control: { type: "ephemeral" } },
+    { type: "text", text: rules, cache_control: CACHE },
+    { type: "text", text: stable, cache_control: CACHE },
     { type: "text", text: dyn },
   ];
 }
@@ -877,21 +888,43 @@ function toMessages(history: { role: string; text: string }[]) {
   return msgs;
 }
 
+// Araç tanımları da önbelleğe girsin (son araca önbellek işareti)
+let TOOLS_C: any[] | null = null;
+function toolsCached() {
+  if (!TOOLS_C) TOOLS_C = TOOLS.map((t: any, i: number) => i === TOOLS.length - 1 ? { ...t, cache_control: CACHE } : t);
+  return TOOLS_C;
+}
+let effortOk = AI_EFFORT !== "";
+// Yapay zekâ çağrısı: düşük düşünme çabası (model desteklemiyorsa onsuz), önbellekli yönerge
+async function callAI(body: any): Promise<any> {
+  const send = async (b: any) => {
+    const r = await fetch(AI_URL, {
+      method: "POST",
+      headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify(b), signal: AbortSignal.timeout(45000),
+    });
+    return { r, j: await r.json().catch(() => ({})) };
+  };
+  if (effortOk) body.output_config = { effort: AI_EFFORT };
+  let { r, j } = await send(body);
+  if (!r.ok && r.status === 400 && body.output_config && /output_config|effort/i.test(String(j.error?.message ?? ""))) {
+    effortOk = false;
+    delete body.output_config;
+    ({ r, j } = await send(body));
+  }
+  if (!r.ok) throw new Error("yapay zekâ: " + (j.error?.message ?? r.status));
+  return j;
+}
+
 async function askAI(ctx: Ctx, history: any[], first: boolean): Promise<string> {
   const messages: any[] = toMessages(history);
   ctx.lastBot = [...history].reverse().find((h: any) => h.role === "bot" && !String(h.text ?? "").trim().startsWith(PHOTO_MARK))?.text ?? "";
   if (!messages.length || messages[messages.length - 1].role !== "user") return "";
   const system = systemPrompt(ctx, first);
   for (let round = 0; round < 6; round++) {
-    const r = await fetch(AI_URL, {
-      method: "POST",
-      headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: AI_MODEL, max_tokens: 3000, system, tools: TOOLS, messages }),  // düşünme payı da sayılır
-      signal: AbortSignal.timeout(45000),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error("yapay zekâ: " + (j.error?.message ?? r.status));
-    track(ctx.a.facility_id, ctx.web ? "web" : "instagram", j.usage);
+    const j = await callAI({ model: ctx.model || AI_MODEL, max_tokens: 2500, system, tools: toolsCached(), messages });  // düşünme payı da sayılır
+    track(ctx.a.facility_id, ctx.web ? "web" : "instagram", j.usage, ctx.model || AI_MODEL);
+    if (ctx.trace) ctx.trace.push({ arac: "_kullanim", girdi: {}, sonuc: j.usage ?? {} });
     const content = j.content ?? [];
     const uses = content.filter((c: any) => c.type === "tool_use");
     if (j.stop_reason !== "tool_use" || !uses.length) {
@@ -998,15 +1031,8 @@ YALNIZCA şu biçimde JSON yaz, başka hiçbir şey yazma:
 BİLGİ (işletme sahibinin yazdığı; doğru kabul et)
 ${String(ctx.cfg?.bilgi || "").slice(0, 12000)}`;
   const user = `${caption ? "Gönderinin açıklaması: " + caption.slice(0, 600) + "\n" : ""}Yorumu yazan: @${ev.username || "?"}${ev.parentId ? " (başka bir yoruma cevap olarak)" : ""}\nYorum: ${ev.text.slice(0, 1500)}`;
-  const r = await fetch(AI_URL, {
-    method: "POST",
-    headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: AI_MODEL, max_tokens: 3000, system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }], messages: [{ role: "user", content: user }] }),
-    signal: AbortSignal.timeout(45000),
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error("yapay zekâ: " + (j.error?.message ?? r.status));
-  track(ctx.a.facility_id, "yorum", j.usage);
+  const j = await callAI({ model: AI_MODEL, max_tokens: 2000, system: [{ type: "text", text: system, cache_control: CACHE }], messages: [{ role: "user", content: user }] });
+  track(ctx.a.facility_id, "yorum", j.usage, AI_MODEL);
   const txt = (j.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
   const m = txt.match(/\{[\s\S]*\}/);
   const o = m ? JSON.parse(m[0]) : {};
@@ -1459,7 +1485,7 @@ async function handler(req: Request): Promise<Response> {
       for (const q of sorular.slice(0, 25)) {
         const hist = (Array.isArray(q.gecmis) ? q.gecmis : []).map((h: any) => ({ role: h.r === "bot" ? "bot" : h.r === "insan" ? "insan" : "musteri", text: String(h.t ?? "") }));
         hist.push({ role: "musteri", text: String(q.soru ?? "") });
-        const ctx: Ctx = { a, userId: "deneme", fac, cfg, username: String(q.kullanici ?? ""), name: String(q.isim ?? ""), dry: true, trace: [] };
+        const ctx: Ctx = { a, userId: "deneme", fac, cfg, username: String(q.kullanici ?? ""), name: String(q.isim ?? ""), dry: true, trace: [], model: b.model ? String(b.model) : undefined };
         const t0 = Date.now();
         let cevap = "";
         try { cevap = await askAI(ctx, hist, hist.length === 1); } catch (e) { cevap = "HATA: " + (e instanceof Error ? e.message : e); }
