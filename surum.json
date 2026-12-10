@@ -1,18 +1,18 @@
 {
- "build": 100,
- "version": "4.44",
+ "build": 101,
+ "version": "4.45",
  "notes": [
-  "Web sitesi talepleri: 6'dan fazla talep varsa 'Tümünü göster' düğmesiyle hepsi görünüyor."
+  "Yeni cam (Liquid Glass) arayüz: saydam cam kartlar, canlı arka plan, yüzen menüler, bulanık arka planlı pencereler ve yaylı animasyonlar."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_100_windows.pck",
-  "sha256": "4b4f78bd68671a650f2a8d996f7bb84f6b424fd64b2f8bf221b4e26c4f1e672b",
-  "size": 4239280
+  "file": "paketler/bungalov_101_windows.pck",
+  "sha256": "f4bda71587ce84aac011c3a028aab2d5122c9090a87e8b95c033a98ecf84238b",
+  "size": 4269024
  },
  "android": {
-  "file": "paketler/bungalov_100_android.pck",
-  "sha256": "4b4f78bd68671a650f2a8d996f7bb84f6b424fd64b2f8bf221b4e26c4f1e672b",
-  "size": 4239280
+  "file": "paketler/bungalov_101_android.pck",
+  "sha256": "f4bda71587ce84aac011c3a028aab2d5122c9090a87e8b95c033a98ecf84238b",
+  "size": 4269024
  }
 }
