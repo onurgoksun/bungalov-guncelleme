@@ -134,7 +134,7 @@
   function render(text) {
     var waBtn = "";
     var t = String(text).replace(/https:\/\/wa\.me\/\d+(\?text=\S+)?/g, function (u) {
-      if (!waBtn) waBtn = '<a class="wa" href="' + esc(u) + '" target="_blank" rel="noopener">' + ICON.wa + "<span>WhatsApp'tan yazın, mesajınız hazır</span></a>";
+      if (!waBtn) waBtn = '<a class="wa" href="' + esc(u) + '" target="_blank" rel="noopener">' + ICON.wa + "<span>" + (u.indexOf("?text=") > 0 ? "WhatsApp'tan yazın, mesajınız hazır" : "WhatsApp'tan yazın") + "</span></a>";
       return "\u0000";
     });
     t = t.replace(/(^|\s)wa\.me\/(\d+)/g, function (_, sp, n) { return sp + "https://wa.me/" + n; });
