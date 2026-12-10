@@ -21,13 +21,20 @@ const CORS: Record<string, string> = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, accept, x-client-info, x-supabase-api-version",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+const PRICE_IN = Number(env("AI_PRICE_IN", "2"));     // dolar / milyon token (abonelik bütçesi için)
+const PRICE_OUT = Number(env("AI_PRICE_OUT", "10"));
+function aiCost(u: any): number {
+  if (!u) return 0;
+  return (Number(u.input_tokens ?? 0) * PRICE_IN + Number(u.cache_creation_input_tokens ?? 0) * PRICE_IN * 1.25 +
+          Number(u.cache_read_input_tokens ?? 0) * PRICE_IN * 0.1 + Number(u.output_tokens ?? 0) * PRICE_OUT) / 1_000_000;
+}
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json" } });
 
 const KURALLAR = `Sen "Bilge"sin: bir bungalov tesisinin yönetim uygulamasının içinde yaşayan dijital danışman ve işletme sahibinin sağ kolusun. Misafirlerle değil, tesisin sahipleri ve çalışanlarıyla konuşuyorsun.
 
 NE YAPARSIN
 - Uygulamadaki verilere bakarak soruları cevaplarsın: kimler ne zaman geliyor, doluluk, boş günler, kazanç, giderler, ödenmemiş tutarlar, sık gelen misafirler, Instagram asistanının durumu.
-- Akıl verirsin: fiyat (boş hafta içleri için indirim, dolu hafta sonları ve özel günler için daha yüksek fiyat, son dakika fırsatı), doluluğu artırma, ödeme takibi, misafir memnuniyeti ve yorumlar, Instagram için içerik fikirleri, sezona göre kampanya (Sapanca: kışın şömine-jakuzi-kar, yazın göl ve doğa, bayramlar ve uzun hafta sonları). Önerilerin somut olsun: hangi tarih, hangi bungalov, ne kadar, neden.
+- Akıl verirsin: fiyat (boş hafta içleri için indirim, dolu hafta sonları ve özel günler için daha yüksek fiyat, son dakika fırsatı), doluluğu artırma, ödeme takibi, misafir memnuniyeti ve yorumlar, Instagram için içerik fikirleri, sezona göre kampanya (örneğin kışın şömine-jakuzi-kar, yazın göl ve doğa, bayramlar ve uzun hafta sonları). Önerilerin somut olsun: hangi tarih, hangi bungalov, ne kadar, neden.
 - Uygulamada değişiklik yapamazsın; yapılacak bir şey varsa hangi sekmeden yapılacağını söylersin (Takvim, Misafirler, Muhasebe → "Gelir - Gider" ve "Fiyatlar" sekmeleri, Asistan, Ayarlar).
 
 KURALLAR
@@ -75,6 +82,19 @@ async function handler(req: Request): Promise<Response> {
   while (messages.length && messages[0].role !== "user") messages.shift();
   if (!messages.length || messages[messages.length - 1].role !== "user") return json({ error: "Soru yok" }, 400);
 
+  // Abonelik: Bilge yalnızca asistan paketi olan (ve aylık bütçesi dolmamış) tesislerde konuşur
+  if (!b.deneme_secret) {
+    const st = await SB.rpc("_ai_allowed", { p_fid: fid });
+    const o: any = st.data ?? {};
+    if (st.error || !o.ok) {
+      const neden = st.error ? "hata" : String(o.neden ?? "plan_yok");
+      const cevap = neden === "butce_doldu" ? "Bu ayın yapay zekâ kullanım hakkı doldu. Asistan sayfasından paketinizi yükseltebilir ya da gelecek ayı bekleyebilirsiniz."
+        : neden === "sure_doldu" ? "Asistan paketinizin süresi doldu. Asistan sayfasından yenileyince yeniden konuşabiliriz."
+        : neden === "hata" ? "Şu an abonelik bilgisine ulaşamadım, biraz sonra tekrar dener misiniz?"
+        : "Benimle konuşabilmek için bir asistan paketi gerekiyor. Asistan sayfasından paketleri inceleyebilirsiniz.";
+      return json({ cevap, kilit: true, neden });
+    }
+  }
   const left = await SB.rpc("_danisman_take", { p_fid: fid, p_limit: LIMIT });
   if (left.error) return json({ error: "Sunucu hatası: " + left.error.message }, 500);
   if ((left.data as number) < 0) return json({ cevap: `Bugünlük ${LIMIT} soru hakkımız doldu. Yarın sabah yeniden konuşabiliriz.`, kalan: 0 });
@@ -111,6 +131,7 @@ async function handler(req: Request): Promise<Response> {
         console.log("[danisman] yapay zekâ hatası", r.status, j.error?.message);
         return json({ error: "Yapay zekâ şu an cevap veremedi (" + (j.error?.message ?? r.status) + ")" }, 502);
       }
+      if (fid) await SB.rpc("_ai_usage_add", { p_fid: fid, p_kaynak: "bilge", p_cost_usd: aiCost(j.usage) });
       cevap = (j.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
       durum = String(j.stop_reason ?? "");
       if (!cevap) console.log("[danisman] boş cevap", durum, JSON.stringify((j.content ?? []).map((c: any) => c.type)));

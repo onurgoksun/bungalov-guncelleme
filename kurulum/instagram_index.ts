@@ -70,8 +70,14 @@ class Pricing {
     const b = this.bungalow(bid);
     if (!b) return 0;
     if (this.isPriceDay(date)) return Number(b.special ?? b.price);
-    if (isWeekendNight(date)) return Number(b.weekend ?? b.price);
+    if (this.isWeekendNight(date)) return Number(b.weekend ?? b.price);
     return Number(b.price);
+  }
+  // Tesisin Fiyatlar'da seçtiği hafta sonu geceleri (0 = Pazartesi); seçilmemişse Cuma ve Cumartesi
+  isWeekendNight(date) {
+    const wd = (this.d.settings || {}).weekend_days;
+    if (Array.isArray(wd)) return wd.map(Number).includes(weekday(date));
+    return isWeekendNight(date);
   }
   price(bid, date) {
     const p = (this.d.prices || {})[date];
@@ -92,7 +98,7 @@ class Pricing {
   streakEligible(date) {
     const st = this.streak();
     if (this.isPriceDay(date)) return st.special;
-    if (isWeekendNight(date)) return st.weekend;
+    if (this.isWeekendNight(date)) return st.weekend;
     return true;
   }
   streakOff(date, n) {
@@ -157,6 +163,34 @@ const AI_URL = env("AI_URL", "https://api.anthropic.com/v1/messages");
 const PAGE = "https://onurgoksun.github.io/bungalov-guncelleme/rezervasyon/";
 const WAIT_MS = Number(env("IG_WAIT_MS", "2000"));      // müşteri art arda yazıyorsa hepsini birlikte cevaplamak için
 const MAX_PER_DAY = 40;                                   // bir müşteriye günde en fazla bot cevabı
+// Yapay zekâ maliyeti (dolar / milyon token): abonelik bütçesi bu fiyatla hesaplanır
+const PRICE_IN = Number(env("AI_PRICE_IN", "2"));
+const PRICE_OUT = Number(env("AI_PRICE_OUT", "10"));
+// "Instagram ile giriş" (Facebook sayfası gerekmez): Meta uygulamasının Instagram ürünündeki uygulama kimliği ve gizli anahtar
+const IG_LOGIN_APP_ID = env("IG_LOGIN_APP_ID");
+const IG_LOGIN_SECRET = env("IG_LOGIN_SECRET");
+const IG_CONNECT_URI = env("SUPABASE_URL") + "/functions/v1/instagram/ig-baglan";
+function aiCost(u: any): number {
+  if (!u) return 0;
+  const inp = Number(u.input_tokens ?? 0), out = Number(u.output_tokens ?? 0);
+  const cw = Number(u.cache_creation_input_tokens ?? 0), cr = Number(u.cache_read_input_tokens ?? 0);
+  return (inp * PRICE_IN + cw * PRICE_IN * 1.25 + cr * PRICE_IN * 0.1 + out * PRICE_OUT) / 1_000_000;
+}
+// Her yapay zekâ çağrısının maliyeti tesisin aylık kullanımına yazılır
+function track(fid: string, kaynak: string, usage: any) {
+  if (!fid) return;
+  bg(rpc("_ai_usage_add", { p_fid: fid, p_kaynak: kaynak, p_cost_usd: aiCost(usage) }).catch((e) => log("kullanım yazılamadı:", e?.message ?? e)));
+}
+// Asistan ayarları (+ Labella'ya özel varsayılanların bu tesiste geçerli olup olmadığı)
+async function cfgFor(a: Account): Promise<any> {
+  const c = { ...((await rpc<any>("_ig_cfg", { p_fid: a.facility_id })) ?? {}) };
+  c._lab = (a.slug || "") === SLUG;
+  return c;
+}
+// Abonelik ve aylık bütçe kontrolü (Labella sınırsız)
+async function aiState(fid: string): Promise<any> {
+  return await rpc<any>("_ai_allowed", { p_fid: fid }).catch((e) => { log("abonelik okunamadı:", e?.message ?? e); return { ok: false, neden: "hata" }; });
+}
 const MEDIA_WAIT_MS = Number(env("IG_MEDIA_WAIT_MS", "8000"));
 const ECHO_WAIT_MS = Number(env("IG_ECHO_WAIT_MS", "2000"));
 
@@ -254,12 +288,8 @@ async function account(igId: string): Promise<Account | null> {
   return a;
 }
 
-async function maintenance() {
-  let a = await rpc<Account | null>("_ig_account_any", {});
-  let err = "";
-  try {
-    if ((!a && ENV_TOKEN) || (a && ENV_TOKEN && a.env_sig !== (await sha16(ENV_TOKEN)))) a = (await registerFromEnv()) ?? a;
-  } catch (e) { err = e instanceof Error ? e.message : String(e); }
+async function maintainOne(a: Account | null, err0 = "") {
+  let err = err0;
   let refreshed = false;
   if (a?.token && a.mode !== "fb") {
     // Instagram girişi anahtarı 60 gün geçerli: birkaç günde bir yenilenir (sistem kullanıcısı anahtarının süresi dolmaz)
@@ -298,9 +328,26 @@ async function maintenance() {
       izinler = (pj.data ?? []).filter((x: any) => x.status === "granted").map((x: any) => String(x.permission));
     } catch (_) { /* bu anahtar türünde liste alınamayabilir */ }
   }
-  const silinen = await rpc<number>("_ig_cleanup", {});
-  return { hesap: a ? a.username || a.ig_id : null, tur: a?.mode ?? null, yenilendi: refreshed, saglam: !err, hata: err || undefined, silinen, abonelik, izinler };
+  return { hesap: a ? a.username || a.ig_id : null, tur: a?.mode ?? null, yenilendi: refreshed, saglam: !err, hata: err || undefined, abonelik, izinler };
 }
+
+// Günlük bakım: Labella'nın Secrets anahtarı + uygulamadan bağlanan bütün hesaplar
+async function maintenance() {
+  let err = "";
+  try {
+    const a0 = await rpc<Account | null>("_ig_account_any", {});
+    if ((!a0 && ENV_TOKEN) || (a0 && ENV_TOKEN && a0.env_sig !== (await sha16(ENV_TOKEN)))) await registerFromEnv();
+  } catch (e) { err = e instanceof Error ? e.message : String(e); }
+  const all = (await rpc<Account[]>("_ig_accounts_all", {}).catch(() => [])) ?? [];
+  const hesaplar = [];
+  for (const a of all) {
+    try { hesaplar.push(await maintainOne(a)); } catch (e) { hesaplar.push({ hesap: a.username || a.ig_id, saglam: false, hata: e instanceof Error ? e.message : String(e) }); }
+  }
+  const silinen = await rpc<number>("_ig_cleanup", {});
+  return { hesaplar, kayit_hatasi: err || undefined, silinen };
+}
+
+
 
 // ---------------------------------------------------------------- geçmiş konuşmalar (bilgi kutusunu doldurmak için)
 // Son N günün DM konuşmalarını Meta'dan sayfa sayfa okuyup ig_history tablosuna yazar (arka planda).
@@ -351,7 +398,7 @@ async function sendKtbCard(a: Account, userId: string, url: string): Promise<str
   return String(j?.message_id ?? "");
 }
 async function sendGoogleCard(a: Account, userId: string, url: string): Promise<string> {
-  const el = { title: "Labella Bungalov Sapanca · Google", subtitle: "Adres, yol tarifi, puanımız ve misafir yorumları", buttons: [{ type: "web_url", url, title: "Google'da aç" }] };
+  const el = { title: (a.slug || "") === SLUG ? "Labella Bungalov Sapanca · Google" : "Google sayfamız", subtitle: "Adres, yol tarifi, puanımız ve misafir yorumları", buttons: [{ type: "web_url", url, title: "Google'da aç" }] };
   const j = await graph(msgPath(a), a.token, { method: "POST", body: JSON.stringify({ recipient: { id: userId }, message: { attachment: { type: "template", payload: { template_type: "generic", elements: [el] } } } }) }, a.mode);
   return String(j?.message_id ?? "");
 }
@@ -394,13 +441,14 @@ function splitText(t: string, max: number): string[] {
 type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean; waRanges?: WaRange[]; lastBot?: string; web?: boolean; waUrl?: string };
 type WaRange = { ci: string; co: string; guests: number; units: number; note?: string };
 
-function bookingLink(ci: string, co: string, units: number, guests: number) {
-  const p = new URLSearchParams({ t: SLUG, ci, co });
+function bookingLink(slug: string, ci: string, co: string, units: number, guests: number) {
+  const p = new URLSearchParams({ t: slug || SLUG, ci, co });
   if (units > 1) p.set("n", String(units));
   if (guests) p.set("k", String(guests));
   return PAGE + "?" + p.toString();
 }
-function waNumber(cfg: any) { return String(cfg?.whatsapp || "905327222545").replace(/\D/g, ""); }
+// Labella'nın numarası, Google sayfası ve belge bağlantısı yalnızca Labella için varsayılan; diğer tesislerde kendi ayarları
+function waNumber(cfg: any) { return String(cfg?.whatsapp || (cfg && cfg._lab === false ? "" : "905327222545")).replace(/\D/g, ""); }
 // Müşteriye gösterilen numara: 905327222545 → 0532 722 25 45 (uzun bağlantı yerine)
 function waShow(cfg: any) {
   const n = waNumber(cfg);
@@ -409,7 +457,7 @@ function waShow(cfg: any) {
 }
 function phoneLine(cfg: any) { return `Aramak isterseniz telefon numaramız: ${waShow(cfg)}`; }
 const GOOGLE_URL_DEFAULT = "https://share.google/zUsnV5G0KJdZ9B05j";
-function googleUrl(cfg: any) { return String(cfg?.google || GOOGLE_URL_DEFAULT); }
+function googleUrl(cfg: any) { return String(cfg?.google || (cfg && cfg._lab === false ? "" : GOOGLE_URL_DEFAULT)); }
 
 // Müşterinin tek dokunuşla göndereceği hazır WhatsApp mesajı (tarihler ve kişi sayısı yazılı)
 function trDate(s: string) {
@@ -558,7 +606,7 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
     });
     const pct = Math.min(100, Math.max(1, Number(f.pay?.kapora_pct) || 30));
     const payOn = !!(f.on && f.pay?.on);
-    const link = f.on ? bookingLink(ci, co, units, guests) : null;
+    const link = f.on ? bookingLink(ctx.a.slug, ci, co, units, guests) : null;
     if (!ctx.dry) bg(rpc("_ig_lead", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_body: `${short(ci)}–${short(co)} · ${n} gece${units > 1 ? " · " + units + " bungalov" : ""} · ${tl(total)}` }));
     return {
       musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units,
@@ -667,7 +715,7 @@ async function toolFoto(ctx: Ctx) {
   if (ctx.web) {
     // Web sohbeti: fotoğraflar mesaj olarak kaydedilir, sohbet penceresi bunları resim olarak gösterir
     for (const u of urls) await rpc("_ig_sent", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_mid: "", p_text: PHOTO_MARK + " " + u });
-    return { gonderildi: true, adet: urls.length, not: "Fotoğraflar sohbet penceresinde gösterildi. Cevabında bunu kısaca söyle; daha fazlası için Instagram sayfamız @labellabungalov'a bakabileceğini ekle." };
+    return { gonderildi: true, adet: urls.length, not: "Fotoğraflar sohbet penceresinde gösterildi. Cevabında bunu kısaca söyle; daha fazlası için Instagram sayfamıza bakabileceğini ekle." };
   }
   let n = 0;
   for (const u of urls) {
@@ -682,7 +730,7 @@ async function toolFoto(ctx: Ctx) {
 
 // Turizm izin belgesi fotoğrafı (Instagram'daki "Turizm izin" öne çıkanının ilk fotoğrafı)
 const KTB_DEFAULT = "https://vatandas.ktb.gov.tr/konut-belge/54-2991";
-function ktbUrl(cfg: any) { return String(cfg?.belge_dogrulama || KTB_DEFAULT); }
+function ktbUrl(cfg: any) { return String(cfg?.belge_dogrulama || (cfg && cfg._lab === false ? "" : KTB_DEFAULT)); }
 function docUrls(cfg: any): string[] {
   return (Array.isArray(cfg?.belgeler) ? cfg.belgeler : []).map((x: any) => typeof x === "string" ? x : String(x?.url ?? "")).filter((u: string) => /^https:\/\//.test(u)).slice(0, 3);
 }
@@ -690,6 +738,7 @@ async function toolBelge(ctx: Ctx) {
   const urls = docUrls(ctx.cfg);
   const yedek = "Instagram profilimizdeki \"Turizm izin\" öne çıkanında belgelerimizi görebilirsiniz.";
   const dog = `Cevabının son satırına aynen "Doğrulama: ${ktbUrl(ctx.cfg)}" yaz (Bakanlığın resmi doğrulama sayfası; müşteri belgenin onaylı olduğunu kendisi görür).`;
+  if (!urls.length && ctx.cfg?._lab === false) return { gonderildi: false, not: "Belge fotoğrafı eklenmemiş. BİLGİ bölümünde belge bilgisi varsa onu söyle, yoksa uydurma; işletme sahibine ileteceğini söyle." };
   if (!urls.length) return { gonderildi: false, not: "Belge fotoğrafı henüz eklenmemiş. Müşteriye kısaca: tüm bungalovlarımızın Kültür ve Turizm Bakanlığı'ndan alınmış Turizm Amaçlı Kiralanan Konut İzin Belgesi var; " + yedek + " " + dog };
   if (ctx.dry) return { gonderildi: true, adet: urls.length, not: "(deneme: gönderilmedi) Belgeyi gönderdiğini kısaca söyle. " + dog };
   if (ctx.web) {
@@ -737,7 +786,7 @@ function upcomingWeekends() {
 
 function systemPrompt(ctx: Ctx, first: boolean) {
   const f = ctx.fac ?? {};
-  const name = f.name || "Labella Bungalov";
+  const name = f.name || "işletmemiz";
   const now = nowTR();
   const total = (f.bungalows ?? []).filter((b: any) => !b.archived).length;
   const fixed = `${name}'un Instagram mesajlarını işletme adına cevaplıyorsun. İşletmenin ağzından, "biz" diliyle (ör. "bungalovlarımız", "size yardımcı olalım") sıcak ve samimi yazarsın.
@@ -793,13 +842,22 @@ ${ctx.web ? "KANAL: Bu konuşma Instagram değil, labellabungalov.com web sitesi
 ${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak (kişi sayısını müşteri söylemediyse kisi alanını boş bırak, uydurma; araç önce kişi sayısını sordurur); müşteri sohbette evcil hayvan, bebek, doğum günü, evlilik teklifi, erken giriş gibi bir ayrıntı söylediyse bunu musaitlik aracına ek_not olarak ver (WhatsApp'a giden hazır mesaja ve işletme sahibine giden bildirime eklenir); müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme. Müşteri senin önerdiğin tarihlerden birini seçerse (\"29 Aralık olsun\", \"onu alayım\", \"29 aralık hakkında alayım\") hangi aralığı kastettiğini önceki mesajından bul (ör. 29 Aralık giriş, 31 Aralık çıkış), musaitlik aracını onerilen_tarih=true ile çağır ve müsaitliği tekrar söylemeden doğrudan WhatsApp adımına geç. Müşteri birden fazla tarih sorarsa her tarih için musaitlik aracını çağır ama hepsine TEK mesajla ve TEK WhatsApp bağlantısıyla cevap ver (aracın son verdiği bağlantı hepsini içerir). Müşteri daha önce bir tarih için cevap aldıktan sonra \"bir de\", \"ayrıca\" diye EK bir tarih sorarsa önceki tarihi de musaitlik aracıyla yeniden kontrol et ki tek cevapta ikisi birlikte olsun; tarihi değiştiriyorsa (\"onun yerine\") sadece yeni tarihe bak.\n" : ""}
 REZERVASYON SAYFASI: ${f.on && f.pay?.on ? "Sayfada müsait günler ve fiyat görünür; misafir kapora ya da tamamını kartla öder, ödeme yapılınca rezervasyon kesinleşir." : "Sayfada müsait günler görünür ve misafir talep bırakır; sayfada fiyat görünmez ve online ödeme yoktur. Fiyatı ve kapora bilgisini işletme sahibi WhatsApp'tan ya da buradan iletir; tarihler kapora ödenince kesinleşir."}
 TESİS: ${name} · ${total || 5} bungalov · en az ${Math.max(1, Number(f.pay?.min_nights) || 1)} gece
-WhatsApp ve telefon: cevabının son satırına "WhatsApp:" yazarsan bağlantı otomatik eklenir; numarayı ya da bağlantıyı kendin yazma.\nGOOGLE SAYFAMIZ (adres, yol tarifi, arama, WhatsApp, puan ve yorumlar): ${googleUrl(ctx.cfg)}
+${waNumber(ctx.cfg) ? 'WhatsApp ve telefon: cevabının son satırına "WhatsApp:" yazarsan bağlantı otomatik eklenir; numarayı ya da bağlantıyı kendin yazma.' : "WHATSAPP: İşletmenin WhatsApp numarası girilmemiş. Müşteriyi WhatsApp'a yönlendirme, \"WhatsApp:\" satırı yazma; konuşmayı buradan sürdür, gerekirse devret aracıyla işletme sahibine ilet."}${googleUrl(ctx.cfg) ? "\nGOOGLE SAYFAMIZ (adres, yol tarifi, arama, WhatsApp, puan ve yorumlar): " + googleUrl(ctx.cfg) : ""}
 ${first ? "\nBu müşteriyle ilk konuşman: cevabına sıcak bir selamla başla (adıyla hitap ederek, ör. \"Merhabalar Ayşe Hanım,\"), kendini tanıtma, sonra doğrudan soruyu cevapla." : ""}
 
 BİLGİ (işletme sahibinin yazdığı; doğru kabul et)
 ${String(ctx.cfg?.bilgi || "").slice(0, 12000) || "(henüz bilgi girilmemiş: genel sorularda işletmeye devret)"}`;
+  // Labella dışındaki tesisler: Labella'ya özel kurallar (belge adı, kişi sınırı, Google sayfası) genelleştirilir
+  let rules = fixed;
+  if (ctx.cfg?._lab === false) {
+    rules = rules.split("\n").map((l) => {
+      if (l.startsWith("- BELGE:")) return "- BELGE: Müşteri işletme belgesi, ruhsat, izin ya da \"resmi misiniz\" diye sorarsa yalnızca BİLGİ bölümünde yazanı söyle; orada yoksa uydurma, kısaca işletme sahibine ileteceğini söyle ve devret aracını sustur=false ile kullan.";
+      if (l.startsWith("- GOOGLE SAYFAMIZ:") && !googleUrl(ctx.cfg)) return "";
+      return l;
+    }).filter((l) => l !== "").join("\n").replace("bir bungalov 5 kişiye kadar alır, bu zaten normaldir. ", "");
+  }
   return [
-    { type: "text", text: fixed, cache_control: { type: "ephemeral" } },
+    { type: "text", text: rules, cache_control: { type: "ephemeral" } },
     { type: "text", text: dyn },
   ];
 }
@@ -833,6 +891,7 @@ async function askAI(ctx: Ctx, history: any[], first: boolean): Promise<string> 
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error("yapay zekâ: " + (j.error?.message ?? r.status));
+    track(ctx.a.facility_id, ctx.web ? "web" : "instagram", j.usage);
     const content = j.content ?? [];
     const uses = content.filter((c: any) => c.type === "tool_use");
     if (j.stop_reason !== "tool_use" || !uses.length) {
@@ -918,7 +977,7 @@ function parseComments(body: any): CEv[] {
 
 async function commentAI(ctx: Ctx, ev: CEv, caption: string): Promise<{ tur: string; herkese_acik: string; dm: string }> {
   const f = ctx.fac ?? {};
-  const name = f.name || "Labella Bungalov";
+  const name = f.name || "işletmemiz";
   const system = `${name}'un Instagram gönderilerine gelen yorumları işletme adına değerlendiriyorsun. Sıcak, samimi, kısa ve herkesin anlayacağı sade Türkçe yaz (yorum başka dildeyse o dilde). Kendini tanıtma; yapay zekâ olduğunu söyleme.
 
 Yorumu şu türlerden birine ayır:
@@ -947,6 +1006,7 @@ ${String(ctx.cfg?.bilgi || "").slice(0, 12000)}`;
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error("yapay zekâ: " + (j.error?.message ?? r.status));
+  track(ctx.a.facility_id, "yorum", j.usage);
   const txt = (j.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
   const m = txt.match(/\{[\s\S]*\}/);
   const o = m ? JSON.parse(m[0]) : {};
@@ -957,13 +1017,15 @@ async function handleComment(ev: CEv) {
   const a = await account(ev.igId);
   if (!a) return;
   if (ev.userId === a.ig_id || (a.username && ev.username.toLowerCase() === a.username.toLowerCase())) return;  // kendi yorumumuz
-  const cfg = await rpc<any>("_ig_cfg", { p_fid: a.facility_id });
+  const cfg = await cfgFor(a);
   if (!cfg?.on || !cfg?.yorum || !AI_KEY) return;
+  const st = await aiState(a.facility_id);
+  if (!st?.ok || !st?.yorum) return;  // paket yok, yorum paketi değil ya da aylık bütçe doldu
   const fresh = await rpc<boolean>("_ig_comment_new", { p_id: ev.commentId, p_ig: a.ig_id, p_user: ev.userId, p_username: ev.username, p_media: ev.mediaId, p_text: ev.text, p_max: 150 });
   if (!fresh) return;
   let caption = "";
   if (ev.mediaId) caption = String((await graph(`/${ev.mediaId}?fields=caption`, a.token, {}, a.mode).catch(() => ({}))).caption ?? "");
-  const fac = await rpc<any>("_pay_data", { p_slug: a.slug || SLUG }).catch(() => null);
+  const fac = await rpc<any>("_fac_data", { p_fid: a.facility_id }).catch(() => null);
   const ctx: Ctx = { a, userId: ev.userId, fac, cfg, username: ev.username, name: "" };
   let res = { tur: "diger", herkese_acik: "", dm: "" };
   try { res = await commentAI(ctx, ev, caption); } catch (e) { log("yorum yapay zekâ hatası:", e instanceof Error ? e.message : e); }
@@ -998,7 +1060,7 @@ async function handleIncoming(ev: Ev) {
       if (await rpc<boolean>("_ig_mine2", { p_ig: a.ig_id, p_user: ev.userId, p_mid: ev.mid, p_text: ev.text })) return;
       await sleep(ECHO_WAIT_MS);
     }
-    const cfg = await rpc<any>("_ig_cfg", { p_fid: a.facility_id });
+    const cfg = await cfgFor(a);
     await rpc("_ig_human", { p_ig: a.ig_id, p_user: ev.userId, p_fid: a.facility_id, p_mid: ev.mid, p_text: ev.text, p_hours: Number(cfg?.durdur_saat) || 12 });
     return;
   }
@@ -1007,8 +1069,16 @@ async function handleIncoming(ev: Ev) {
   });
   if (inc.dup) return;
   if (ev.text.startsWith("[müşteri hikâyesinde bizi etiketledi]")) return;  // etiketlere cevap verilmez
-  const cfg = await rpc<any>("_ig_cfg", { p_fid: a.facility_id });
+  const cfg = await cfgFor(a);
   if (!cfg?.on || !AI_KEY) return;  // asistan kapalı: mesaj sadece kaydedilir
+  const st = await aiState(a.facility_id);
+  if (!st?.ok) {
+    // Paket yok, süresi bitti ya da aylık bütçe doldu: mesaj kaydedilir, işletme sahibine günde bir kez haber verilir
+    const why = st?.neden === "butce_doldu" ? "Bu ayın asistan kullanım hakkı doldu; mesajlara siz cevap verin ya da paketinizi yükseltin."
+      : st?.neden === "sure_doldu" ? "Asistan paketinizin süresi doldu; mesajlar cevapsız kalıyor." : "";
+    if (why) await rpc("_ig_alert", { p_ig: a.ig_id, p_body: why }).catch(() => {});
+    return;
+  }
   let th = await rpc<any>("_ig_thread", { p_ig: a.ig_id, p_user: ev.userId }).catch(() => null);
   // Test hesapları: "/reset" sohbeti sıfırlar
   if (ev.text.trim().toLowerCase() === "/reset") {
@@ -1036,7 +1106,7 @@ async function handleIncoming(ev: Ev) {
   }
   try {
     await senderAction(a, ev.userId, "typing_on");
-    const fac = await rpc<any>("_pay_data", { p_slug: a.slug || SLUG }).catch(() => null);
+    const fac = await rpc<any>("_fac_data", { p_fid: a.facility_id }).catch(() => null);
     const ctx: Ctx = { a, userId: ev.userId, fac, cfg, username: claim.username ?? "", name: claim.name ?? "",
       photosSent: (claim.history ?? []).some((h: any) => h.role === "bot" && String(h.text ?? "").trim().startsWith(PHOTO_MARK)) };
     let reply = "";
@@ -1057,7 +1127,7 @@ async function handleIncoming(ev: Ev) {
     let body = card ? reply.slice(0, wm!.index).trim() : reply;
     // Google sayfası bağlantısı da yazı yerine kart olarak gider
     const gUrl = googleUrl(cfg);
-    const gCard = cardsOn && body.includes(gUrl);
+    const gCard = cardsOn && !!gUrl && body.includes(gUrl);
     if (gCard) {
       body = body.replace(new RegExp("\\s*[:：]\\s*" + gUrl.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "\\.?", "g"), ".").split(gUrl).join("")
         .replace(/\.\s*\./g, ".").replace(/[ \t]{2,}/g, " ").trim();
@@ -1136,13 +1206,70 @@ async function connectCallback(url: URL): Promise<Response> {
     const sub = who.mode === "fb" ? `/${who.igId}/subscribed_apps?subscribed_fields=messages` : "/me/subscribed_apps?subscribed_fields=messages";
     let subOk = true;
     await graph(sub, token, { method: "POST" }, who.mode).catch((e) => { subOk = false; log("abonelik:", e.message); });
-    return page(true, `@${esc(who.username)} hesabı Labella asistanına bağlandı.${subOk ? "" : " (Mesaj bildirimi aboneliği webhook kurulunca tamamlanacak.)"} Bu pencereyi kapatabilirsiniz.`);
+    return page(true, `@${esc(who.username)} hesabı asistana bağlandı.${subOk ? "" : " (Mesaj bildirimi aboneliği webhook kurulunca tamamlanacak.)"} Bu pencereyi kapatabilirsiniz.`);
   } catch (e) {
     log("bağlantı hatası:", e instanceof Error ? e.message : e);
     return page(false, "Meta ile bağlantı kurulamadı: " + esc(e instanceof Error ? e.message : String(e)));
   }
 }
 
+
+// ---------------------------------------------------------------- "Instagram ile giriş" (uygulamadan, her tesis kendisi)
+// Uygulama tek kullanımlık bir anahtar alır (ig_connect_start) ve /instagram/baglan-basla?s=<anahtar> adresini açar.
+// Sunucu Instagram'ın onay sayfasına yönlendirir; işletme sahibi "İzin ver" deyince Instagram /instagram/ig-baglan'a döner,
+// anahtardan tesis bulunur, kod 60 günlük erişim anahtarına çevrilir ve hesap o tesise bağlanır. Facebook sayfası gerekmez.
+function infoPage(ok: boolean, title: string, msg: string, status = 200): Response {
+  const esc = (t: string) => t.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" } as any)[c]);
+  return new Response(
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>` +
+    `<body style="font-family:system-ui,sans-serif;background:#f6f1ec;color:#2a2420;display:grid;place-items:center;min-height:90vh;margin:0;padding:16px">` +
+    `<div style="max-width:420px;background:#fff;border-radius:18px;padding:28px;text-align:center;box-shadow:0 10px 30px rgba(80,50,30,.12)">` +
+    `<div style="font-size:42px">${ok ? "✅" : "⚠️"}</div><h2 style="margin:8px 0 6px">${esc(title)}</h2>` +
+    `<p style="color:#6b5f57;line-height:1.55">${msg}</p></div></body>`,
+    { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
+
+async function connectStart(url: URL): Promise<Response> {
+  const s = String(url.searchParams.get("s") ?? "");
+  if (!/^[a-f0-9]{40,80}$/.test(s)) return infoPage(false, "Bağlantı adresi geçersiz", "Uygulamadaki \"Instagram'ı bağla\" düğmesine yeniden basın.", 400);
+  if (!IG_LOGIN_APP_ID || !IG_LOGIN_SECRET) {
+    return infoPage(false, "Instagram bağlantısı henüz hazır değil", "Sistemin Instagram girişi ayarları tamamlanınca bu düğme çalışacak. Lütfen daha sonra tekrar deneyin.", 503);
+  }
+  const q = new URLSearchParams({
+    client_id: IG_LOGIN_APP_ID, redirect_uri: IG_CONNECT_URI, response_type: "code", state: s,
+    scope: "instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments",
+  });
+  return Response.redirect("https://www.instagram.com/oauth/authorize?" + q.toString(), 302);
+}
+
+async function connectFinish(url: URL): Promise<Response> {
+  const code = (url.searchParams.get("code") ?? "").replace(/#_$/, "");
+  const state = String(url.searchParams.get("state") ?? "");
+  if (!code) return infoPage(false, "Bağlanmadı", "Instagram'da izin verilmedi. Uygulamaya dönüp yeniden deneyebilirsiniz.", 400);
+  const take = await rpc<{ facility_id: string; slug: string } | null>("_ig_connect_take", { p_nonce: state }).catch(() => null);
+  if (!take?.facility_id) return infoPage(false, "Bağlantının süresi doldu", "Uygulamadaki \"Instagram'ı bağla\" düğmesine yeniden basın.", 400);
+  try {
+    const form = new URLSearchParams({ client_id: IG_LOGIN_APP_ID, client_secret: IG_LOGIN_SECRET, grant_type: "authorization_code", redirect_uri: IG_CONNECT_URI, code });
+    const r1 = await fetch("https://api.instagram.com/oauth/access_token", { method: "POST", body: form, signal: AbortSignal.timeout(15000) });
+    const j1 = await r1.json().catch(() => ({}));
+    if (!r1.ok || !j1.access_token) throw new Error(j1.error_message ?? j1.error?.message ?? "HTTP " + r1.status);
+    // Kısa süreli anahtarı 60 günlüğe çevir (bakım işi sonra kendisi yeniler)
+    const q2 = new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: IG_LOGIN_SECRET, access_token: String(j1.access_token) });
+    const r2 = await fetch(HOST.ig + "/access_token?" + q2.toString(), { signal: AbortSignal.timeout(15000) });
+    const j2 = await r2.json().catch(() => ({}));
+    const token = String(j2.access_token ?? j1.access_token);
+    const me = await graph("/me?fields=user_id,username", token, {}, "ig");
+    const igId = String(me.user_id ?? "");
+    if (!igId) throw new Error("Instagram hesabı okunamadı");
+    await rpc("_ig_account_set", { p_ig: igId, p_fid: take.facility_id, p_slug: take.slug, p_username: String(me.username ?? ""),
+      p_token: token, p_env_sig: "", p_refreshed: true, p_mode: "ig" });
+    await graph("/me/subscribed_apps?subscribed_fields=messages,comments", token, { method: "POST" }, "ig").catch((e) => log("abonelik:", e.message));
+    return infoPage(true, "Instagram bağlandı", `@${String(me.username ?? "").replace(/[<>&"]/g, "")} hesabı asistanınıza bağlandı. Uygulamaya dönebilirsiniz; Asistan sekmesinde açma düğmesiyle asistanı başlatın.`);
+  } catch (e) {
+    log("Instagram girişi hatası:", e instanceof Error ? e.message : e);
+    return infoPage(false, "Bağlanamadı", "Instagram ile bağlantı kurulamadı. Hesabınızın \"işletme\" ya da \"içerik üretici\" hesabı olduğundan emin olup tekrar deneyin.", 400);
+  }
+}
 
 // ---------------------------------------------------------------- web sitesi canlı sohbet
 // labellabungalov.com'daki sohbet penceresi aynı botla konuşur. Konuşmalar ig_id = "web", user_id = "web_<oturum>"
@@ -1188,9 +1315,10 @@ async function handleWeb(req: Request, b: any): Promise<Response> {
   // Ziyaretçinin sohbet penceresinde yazdığı ad (uygulamada konuşmanın adı olarak görünür, bot hitapta kullanır)
   const isim = String(b.isim ?? "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
   if (inc.new_thread || isim) await rpc("_ig_set_profile", { p_ig: WEB_IG, p_user: user, p_username: "", p_name: isim || "Web sitesi ziyaretçisi" }).catch(() => {});
-  const cfg = await rpc<any>("_ig_cfg", { p_fid: a.facility_id });
+  const cfg = await cfgFor(a);
   const fresh = async () => webMsgs(await rpc<any[]>("_web_msgs", { p_user: user, p_after: inc.id }));
-  if (!cfg?.on || !AI_KEY) {
+  const stw = await aiState(a.facility_id);
+  if (!cfg?.on || !AI_KEY || !stw?.ok) {
     await rpc("_web_notify", { p_user: user, p_text: text });
     const th = await rpc<any>("_ig_thread", { p_ig: WEB_IG, p_user: user }).catch(() => null);
     if (!th?.handed) {
@@ -1210,7 +1338,7 @@ async function handleWeb(req: Request, b: any): Promise<Response> {
     return out({ mesajlar: [], bekle: true });  // meşgul / yeni mesaj: pencere birazdan geçmişi yeniden ister
   }
   try {
-    const fac = await rpc<any>("_pay_data", { p_slug: a.slug || SLUG }).catch(() => null);
+    const fac = await rpc<any>("_fac_data", { p_fid: a.facility_id }).catch(() => null);
     const hist = claim.history ?? [];
     const ctx: Ctx = { a, userId: user, fac, cfg, username: "", name: isim, web: true,
       photosSent: hist.some((h: any) => h.role === "bot" && String(h.text ?? "").trim().startsWith(PHOTO_MARK)) };
@@ -1246,6 +1374,8 @@ async function handler(req: Request): Promise<Response> {
     return new Response(WIDGET_JS, { headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" } });
   }
   if (req.method === "GET" && url.pathname.endsWith("/baglan")) return await connectCallback(url);
+  if (req.method === "GET" && url.pathname.endsWith("/baglan-basla")) return await connectStart(url);
+  if (req.method === "GET" && url.pathname.endsWith("/ig-baglan")) return await connectFinish(url);
   if (req.method === "GET") {
     // Meta webhook doğrulaması
     if (url.searchParams.get("hub.mode") === "subscribe" && VERIFY_TOKEN && url.searchParams.get("hub.verify_token") === VERIFY_TOKEN) {
@@ -1310,8 +1440,8 @@ async function handler(req: Request): Promise<Response> {
     // Yorum denemesi: hiçbir şey yazmadan/göndermeden botun yorumlara ne cevap vereceğini döndürür
     const a = await rpc<Account | null>("_ig_account_any", {});
     if (!a) return Response.json({ error: "hesap yok" }, { status: 500 });
-    const cfg = { ...(await rpc<any>("_ig_cfg", { p_fid: a.facility_id })) };
-    const fac = await rpc<any>("_pay_data", { p_slug: a.slug || SLUG }).catch(() => null);
+    const cfg = await cfgFor(a);
+    const fac = await rpc<any>("_fac_data", { p_fid: a.facility_id }).catch(() => null);
     const out: any[] = [];
     for (const y of (Array.isArray(b.yorumlar) ? b.yorumlar : []).slice(0, 20)) {
       const ev: CEv = { igId: a.ig_id, commentId: "deneme", userId: "deneme", username: String(y.kullanici ?? "misafir"), mediaId: "", text: String(y.yorum ?? ""), parentId: "" };
@@ -1326,8 +1456,8 @@ async function handler(req: Request): Promise<Response> {
     try {
       const a = await rpc<Account | null>("_ig_account_any", {});
       if (!a) throw new Error("hesap yok");
-      const cfg = { ...(await rpc<any>("_ig_cfg", { p_fid: a.facility_id })), ...(b.cfg ?? {}) };
-      const fac = await rpc<any>("_pay_data", { p_slug: a.slug || SLUG }).catch(() => null);
+      const cfg = { ...(await cfgFor(a)), ...(b.cfg ?? {}) };
+      const fac = await rpc<any>("_fac_data", { p_fid: a.facility_id }).catch(() => null);
       const sorular: any[] = Array.isArray(b.sorular) ? b.sorular : [];
       const results = [];
       for (const q of sorular.slice(0, 25)) {
