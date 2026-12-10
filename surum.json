@@ -1,18 +1,18 @@
 {
- "build": 117,
- "version": "4.61",
+ "build": 118,
+ "version": "4.62",
  "notes": [
-  "Asistan: 100 cevap ücretsiz deneme; Başlangıç, Standart ve Pro paketleri; aylık cevap sayacı."
+  "Asistan: Instagram bağlantı rehberi ve sorularla bilgi hazırlama"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_117_windows.pck",
-  "sha256": "e8c24ca94398c00dc2f7aa078b396da2e11dee247c9b10c834a835bf5a344359",
-  "size": 4341568
+  "file": "paketler/bungalov_118_windows.pck",
+  "sha256": "42e85f9f63eac582c17933aed7949f760db5432a23fb05f1264d7214f2f4df16",
+  "size": 4348144
  },
  "android": {
-  "file": "paketler/bungalov_117_android.pck",
-  "sha256": "e8c24ca94398c00dc2f7aa078b396da2e11dee247c9b10c834a835bf5a344359",
-  "size": 4341568
+  "file": "paketler/bungalov_118_android.pck",
+  "sha256": "42e85f9f63eac582c17933aed7949f760db5432a23fb05f1264d7214f2f4df16",
+  "size": 4348144
  }
 }
