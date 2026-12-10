@@ -1,18 +1,18 @@
 {
- "build": 112,
- "version": "4.56",
+ "build": 113,
+ "version": "4.57",
  "notes": [
-  "Yeni: Üye ol (işletme türü seçimi, bungalov sayısı ve adları). Fiyatlar'da hafta sonu gecelerini seçebilirsiniz."
+  "Üye ol: e-posta doğrulaması kaldırıldı, üyelik 3 adım."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_112_windows.pck",
-  "sha256": "3bf2ca5dc179fb17f115a77c1b293879d26d97e5668987cbb2a1abf68413c08a",
-  "size": 4328256
+  "file": "paketler/bungalov_113_windows.pck",
+  "sha256": "e7efb7d1044a70f6c7176d4c053fdcab56151013d57883db60c0bff8af8e7ad0",
+  "size": 4328208
  },
  "android": {
-  "file": "paketler/bungalov_112_android.pck",
-  "sha256": "3bf2ca5dc179fb17f115a77c1b293879d26d97e5668987cbb2a1abf68413c08a",
-  "size": 4328256
+  "file": "paketler/bungalov_113_android.pck",
+  "sha256": "e7efb7d1044a70f6c7176d4c053fdcab56151013d57883db60c0bff8af8e7ad0",
+  "size": 4328208
  }
 }
