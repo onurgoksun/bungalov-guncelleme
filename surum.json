@@ -1,18 +1,18 @@
 {
- "build": 97,
- "version": "4.41",
+ "build": 98,
+ "version": "4.42",
  "notes": [
-  "Windows: başka pencereye geçip dönünce tıklamaların algılanmaması ya da başka bir şeyin açılması düzeltildi"
+  "Windows: bazen tıklamanın ancak başka pencereye geçip dönünce gerçekleşmesi düzeltildi"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_97_windows.pck",
-  "sha256": "fe50419e80ab3cf3c64b78383a1eaf33222d9dd56dab4ac52c1f82047b49e6fa",
-  "size": 4237584
+  "file": "paketler/bungalov_98_windows.pck",
+  "sha256": "111db10239ca53bd2bfa7bee4c65119b214409227fbc54d2b3332c389d02b8e0",
+  "size": 4238464
  },
  "android": {
-  "file": "paketler/bungalov_97_android.pck",
-  "sha256": "fe50419e80ab3cf3c64b78383a1eaf33222d9dd56dab4ac52c1f82047b49e6fa",
-  "size": 4237584
+  "file": "paketler/bungalov_98_android.pck",
+  "sha256": "111db10239ca53bd2bfa7bee4c65119b214409227fbc54d2b3332c389d02b8e0",
+  "size": 4238464
  }
 }
