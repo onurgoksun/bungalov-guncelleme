@@ -93,6 +93,13 @@
     "textarea::placeholder{color:#8c8477}",
     ".send{width:42px;height:42px;border:0;background:#c9786a;color:#fff;cursor:pointer;display:grid;place-items:center;flex:none;transition:background .2s}",
     ".send:hover{background:#b0604f}.send:disabled{background:#d9cfc0;cursor:default}.send svg{width:20px;height:20px}",
+    ".namebox{padding:4px 0 2px}.namebox label{display:block;font-size:14px;color:#5c544a;margin:2px 2px 8px}",
+    ".namebox input{flex:1;min-width:0;border:1px solid #ddd3c3;background:#fff;outline:0;font-size:16px;color:#1f1b16;padding:10px 12px;height:44px}",
+    ".namebox input:focus{border-color:#c9786a}",
+    ".namebox .go{border:0;background:#c9786a;color:#fff;font-size:14px;font-weight:500;padding:0 16px;height:44px;cursor:pointer;white-space:nowrap}",
+    ".namebox .go:hover{background:#b0604f}",
+    ".namebox.err input{border-color:#b0604f;animation:shake .3s}",
+    "@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}",
     ".note{font-size:11px;color:#8c8477;margin:4px 2px 0;letter-spacing:.01em}",
     ".err{align-self:center;font-size:13px;color:#b0604f;text-align:center;padding:4px 10px}",
     "@media (max-width:640px){.wrap{right:14px;left:14px;align-items:flex-end}.fab{height:54px;padding:0 20px 0 16px;font-size:14px}",
@@ -118,7 +125,9 @@
           '<a class="hbtn" href="https://wa.me/' + WA + '" target="_blank" rel="noopener" aria-label="WhatsApp">' + ICON.wa + '</a>' +
           '<button class="hbtn x" aria-label="Kapat">' + ICON.close + '</button></div>' +
         '<div class="msgs" aria-live="polite"></div>' +
-        '<div class="foot"><div class="row"><textarea rows="1" placeholder="Mesajınızı yazın…" aria-label="Mesajınız" maxlength="1000"></textarea>' +
+        '<div class="foot"><form class="namebox" hidden novalidate><label for="lbad">Sohbete başlamadan önce adınızı yazar mısınız?</label><div class="row">' +
+          '<input id="lbad" type="text" placeholder="Adınız Soyadınız" maxlength="60" autocomplete="name" enterkeyhint="go"><button class="go" type="submit">Sohbete başla</button></div></form>' +
+          '<div class="row msgrow"><textarea rows="1" placeholder="Mesajınızı yazın…" aria-label="Mesajınız" maxlength="1000"></textarea>' +
           '<button class="send" aria-label="Gönder" disabled>' + ICON.send + '</button></div>' +
           '<p class="note">Size yardımcı olabilmek için sohbet kaydedilir.</p></div>' +
       '</div>' +
@@ -128,6 +137,32 @@
 
   var $ = function (s) { return root.querySelector(s); };
   var wrap = $(".wrap"), panel = $(".panel"), msgs = $(".msgs"), ta = $("textarea"), sendBtn = $(".send"), fab = $(".fab"), teaser = $(".teaser");
+  var nameBox = $(".namebox"), nameIn = $(".namebox input"), msgRow = $(".msgrow");
+  var NAME_KEY = "lb_sohbet_isim";
+  var isim = (store(NAME_KEY) || "").trim();
+  var pendingText = "";
+  function needName() {
+    var need = !isim;
+    nameBox.hidden = !need;
+    msgRow.hidden = need;
+    return need;
+  }
+  function askName(text) {
+    if (text) pendingText = text;
+    needName();
+    nameBox.classList.remove("err"); void nameBox.offsetWidth;
+    setTimeout(function () { try { nameIn.focus(); } catch (e) {} }, 30);
+  }
+  nameBox.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = String(nameIn.value || "").replace(/\s+/g, " ").trim();
+    if (v.replace(/[^A-Za-zÇĞİÖŞÜçğıöşüÂÎÛâîû]/g, "").length < 2) { nameBox.classList.remove("err"); void nameBox.offsetWidth; nameBox.classList.add("err"); nameIn.focus(); return; }
+    isim = v.slice(0, 60);
+    store(NAME_KEY, isim);
+    needName();
+    var t = pendingText; pendingText = "";
+    if (t) send(t); else if (window.innerWidth > 640) setTimeout(function () { ta.focus(); }, 30);
+  });
 
   var lastId = 0, open = false, busy = false, unread = 0, pollT = null, started = false, hasThread = false, quiet = false;
   var seen = {};
@@ -253,11 +288,12 @@
   function send(text) {
     text = String(text || "").trim();
     if (!text || busy) return;
+    if (!isim) { askName(text); return; }
     var c = msgs.querySelector(".chips"); if (c) c.remove();
     bubble({ kim: "ben", metin: text, pend: true });
     ta.value = ""; grow(); upd();
     busy = true; hasThread = true; typing(true);
-    api({ action: "web_mesaj", metin: text }).then(function (res) {
+    api({ action: "web_mesaj", metin: text, isim: isim }).then(function (res) {
       typing(false); busy = false;
       var p = msgs.querySelectorAll(".ben.pend"); for (var i = 0; i < p.length; i++) p[i].classList.remove("pend");
       if (res && res.hata) throw new Error(res.hata);
@@ -285,7 +321,8 @@
         welcome();
         load().then(function () { scroll(); schedule(); });
       } else { scroll(); schedule(1000); }
-      if (window.innerWidth > 640) setTimeout(function () { ta.focus(); }, 50);
+      if (needName()) { if (window.innerWidth > 640) setTimeout(function () { nameIn.focus(); }, 50); }
+      else if (window.innerWidth > 640) setTimeout(function () { ta.focus(); }, 50);
       try { document.documentElement.style.overflow = window.innerWidth <= 640 ? "hidden" : ""; } catch (e) {}
     } else {
       try { document.documentElement.style.overflow = ""; } catch (e) {}
