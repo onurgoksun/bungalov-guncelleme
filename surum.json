@@ -1,18 +1,18 @@
 {
- "build": 111,
- "version": "4.55",
+ "build": 112,
+ "version": "4.56",
  "notes": [
-  "iPhone/iPad: yeni sürüm uyarısı artık sadece sürüm gerçekten hazır olunca çıkıyor."
+  "Yeni: Üye ol (işletme türü seçimi, bungalov sayısı ve adları). Fiyatlar'da hafta sonu gecelerini seçebilirsiniz."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_111_windows.pck",
-  "sha256": "d03682718dc36c6fa1dc0b3afb40a40f8ce5e82707107f4c927464110c931557",
-  "size": 4306576
+  "file": "paketler/bungalov_112_windows.pck",
+  "sha256": "3bf2ca5dc179fb17f115a77c1b293879d26d97e5668987cbb2a1abf68413c08a",
+  "size": 4328256
  },
  "android": {
-  "file": "paketler/bungalov_111_android.pck",
-  "sha256": "d03682718dc36c6fa1dc0b3afb40a40f8ce5e82707107f4c927464110c931557",
-  "size": 4306576
+  "file": "paketler/bungalov_112_android.pck",
+  "sha256": "3bf2ca5dc179fb17f115a77c1b293879d26d97e5668987cbb2a1abf68413c08a",
+  "size": 4328256
  }
 }
