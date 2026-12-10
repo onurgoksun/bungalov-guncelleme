@@ -1,11 +1,11 @@
 {
- "name": "Bungalov Yönetim",
- "short_name": "Bungalov",
+ "name": "Haiko",
+ "short_name": "Haiko",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#f4f4f0",
- "theme_color": "#2c5a4c",
+ "background_color": "#f7f5f2",
+ "theme_color": "#16130f",
  "lang": "tr",
  "icons": [
   {
