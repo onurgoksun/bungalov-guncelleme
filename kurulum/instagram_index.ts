@@ -843,6 +843,8 @@ function parseEvents(body: any): Ev[] {
       const kind = text ? "text" : atts.length ? "media" : "other";
       let t = text;
       if (echo && !t && atts.length && atts.some((x: any) => /image|photo/.test(String(x.type ?? "")))) t = PHOTO_MARK;
+      // Düğmeli kartları (WhatsApp / Google) yalnızca bot API ile gönderebilir: yankısı işletme sahibi sayılmaz
+      if (echo && !t && atts.length && !atts.some((x: any) => /image|photo|video|audio|file|share|reel|story/.test(String(x.type ?? "")))) continue;
       if (!t && atts.length) {
         const types = atts.map((x: any) => String(x.type ?? "")).join(",");
         t = /story_mention/.test(types) ? "[müşteri hikâyesinde bizi etiketledi]"
