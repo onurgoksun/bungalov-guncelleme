@@ -1,18 +1,18 @@
 {
- "build": 114,
- "version": "4.58",
+ "build": 115,
+ "version": "4.59",
  "notes": [
-  "Bungalov penceresi düzeltildi; aynı pencerenin üst üste açılması engellendi."
+  "Yeni: Asistan paketleri (Plus, Pro, Max), Instagram'ı kendiniz bağlayın, aylık kullanım göstergesi."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_114_windows.pck",
-  "sha256": "99846db1569b8ec2c6c6e07e9e1dc22783f821376009037856b265600216c8f6",
-  "size": 4328912
+  "file": "paketler/bungalov_115_windows.pck",
+  "sha256": "b9911422a3c8e896cd7553ac88d004e11c43d9a410d6ad14c8651300e4cb7f15",
+  "size": 4339632
  },
  "android": {
-  "file": "paketler/bungalov_114_android.pck",
-  "sha256": "99846db1569b8ec2c6c6e07e9e1dc22783f821376009037856b265600216c8f6",
-  "size": 4328912
+  "file": "paketler/bungalov_115_android.pck",
+  "sha256": "b9911422a3c8e896cd7553ac88d004e11c43d9a410d6ad14c8651300e4cb7f15",
+  "size": 4339632
  }
 }
