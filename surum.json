@@ -1,18 +1,18 @@
 {
- "build": 102,
- "version": "4.46",
+ "build": 103,
+ "version": "4.47",
  "notes": [
-  "Sade görünüm: Takvim'de Bugün paneli bölümlere ayrıldı (Geldi / Çıktı / Hatırlat düğmeleri), rezervasyon penceresi ve yeni rezervasyon formu sadeleşti; az kullanılanlar açılır bölümlerde."
+  "Yeni tesisler için: davet koduyla tesis açma, boş başlayan tesis ve kurulum sihirbazı, Ayarlar'da Tesis bilgileri (imza, konum, WhatsApp). Misafirler tablosu ve Fiyatlar sayfası sadeleşti."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_102_windows.pck",
-  "sha256": "972943ca3fb3eaed9afa52312bcb85b49a1eff4c885adb5314722a9835c7442b",
-  "size": 4273824
+  "file": "paketler/bungalov_103_windows.pck",
+  "sha256": "cc7624aaf357050fbda79ea6359fe5095b3e399808c6239ead82908ded5d5204",
+  "size": 4297888
  },
  "android": {
-  "file": "paketler/bungalov_102_android.pck",
-  "sha256": "972943ca3fb3eaed9afa52312bcb85b49a1eff4c885adb5314722a9835c7442b",
-  "size": 4273824
+  "file": "paketler/bungalov_103_android.pck",
+  "sha256": "cc7624aaf357050fbda79ea6359fe5095b3e399808c6239ead82908ded5d5204",
+  "size": 4297888
  }
 }
