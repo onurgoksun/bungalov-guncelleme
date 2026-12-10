@@ -82,6 +82,8 @@ body.embed .hero { display: none; }
 .bk { border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 14px 40px rgba(31,27,22,.10); padding: 24px; background: #fff; }
 .bk .ph { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; }
 .bk .ph .img { width: 84px; height: 72px; border-radius: 2px; flex: none; background: #2b3a31 url("https://labellabungalov.com/wp-content/uploads/2026/09/labella-bungalov-sapanca-39.webp") center / cover no-repeat; }
+.nophoto .hero { background: linear-gradient(135deg, #2b3a31, #5b7a66); }
+.nophoto .bk .ph .img { display: none; }
 .bk .ph b { display: block; font-family: var(--serif); font-size: 22px; font-weight: 600; line-height: 1.1; }
 .bk .ph span { font-size: 13px; color: var(--ink2); }
 .bk h3.q { font-size: 26px; font-weight: 500; margin: 0 0 14px; }
@@ -240,7 +242,29 @@ body.embed .hero { display: none; }
   var KEY = (LOCAL && Q.get("key")) || "sb_publishable_YeZQ1VWS7RrQMxW5Ubrykg_7q_k0N9A";
   var SLUG = (Q.get("t") || "labella").toLowerCase().replace(/[^a-z0-9-]/g, "");
   var DAYS = 400;
+  var YER = SLUG === "labella" ? "Sapanca, Sakarya" : "";
   var AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+  if (SLUG !== "labella") {
+    document.body.classList.add("nophoto");
+    [".hero .brand", ".bk .ph b", ".foot"].forEach(function (q) { var e = document.querySelector(q); if (e) e.textContent = ""; });
+    var sub0 = document.getElementById("phSub"); if (sub0) sub0.textContent = "";
+    document.title = "Müsaitlik ve Rezervasyon";
+    fetch(API + "/rest/v1/rpc/public_fac_info", { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY }, body: JSON.stringify({ p_slug: SLUG }) })
+      .then(function (r) { return r.json(); }).then(function (f) {
+        if (!f || !f.ad) return;
+        YER = f.yer || "";
+        document.title = "Müsaitlik ve Rezervasyon · " + f.ad;
+        var b = document.querySelector(".hero .brand"); if (b) b.textContent = f.ad + (YER ? " · " + YER : "");
+        var pb = document.querySelector(".bk .ph b"); if (pb) pb.textContent = f.ad;
+        var ft = document.querySelector(".foot");
+        if (ft) {
+          ft.textContent = f.ad + (f.adres ? " · " + f.adres : "");
+          if (f.web) { var a = document.createElement("a"); a.href = /^https?:/.test(f.web) ? f.web : "https://" + f.web; a.textContent = f.web.replace(/^https?:\/\//, ""); a.rel = "noopener"; ft.appendChild(document.createTextNode(" · ")); ft.appendChild(a); }
+        }
+        var kv = document.querySelector(".kvkk a"); if (kv) { kv.href = "https://onurgoksun.github.io/bungalov-guncelleme/gizlilik.html"; kv.textContent = "Gizlilik ve KVKK"; }
+        var sub = document.getElementById("phSub"); if (sub && S.total) sub.textContent = (YER ? YER + " · " : "") + S.total + " bungalov";
+      }).catch(function () {});
+  }
   var GUN = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
   var GUN_UZUN = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
   if (Q.get("embed") === "1" || window.self !== window.top) document.body.classList.add("embed");
@@ -287,7 +311,7 @@ body.embed .hero { display: none; }
         if (Number.isInteger(x.free) && x.free >= 0 && x.free <= S.total) S.free[x.d] = x.free;
       });
       if (!S.view) S.view = S.today.slice(0, 8) + "01";
-      $("phSub").textContent = "Sapanca, Sakarya · " + S.total + " bungalov";
+      $("phSub").textContent = (YER ? YER + " · " : "") + S.total + " bungalov";
       if (S.step !== 3) draw();
     }).finally(function () { loading = null; });
     return loading;
