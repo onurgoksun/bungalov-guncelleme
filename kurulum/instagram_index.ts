@@ -1419,7 +1419,12 @@ async function handler(req: Request): Promise<Response> {
   const raw = await req.text();
   const sig = req.headers.get("x-hub-signature-256") ?? "";
   if (sig) {
-    if (!APP_SECRET || !sameText(sig, "sha256=" + (await hmacHex(APP_SECRET, raw)))) return new Response("bad signature", { status: 401 });
+    // Meta uygulamasının anahtarı ya da "Instagram ile giriş" ürününün anahtarı (iki ürün ayrı imzalayabilir)
+    let okSig = false;
+    for (const sec of [APP_SECRET, IG_LOGIN_SECRET]) {
+      if (sec && sameText(sig, "sha256=" + (await hmacHex(sec, raw)))) { okSig = true; break; }
+    }
+    if (!okSig) return new Response("bad signature", { status: 401 });
     let body: any = {};
     try { body = JSON.parse(raw); } catch { return new Response("ok"); }
     if (body.object !== "instagram") return new Response("ok");
