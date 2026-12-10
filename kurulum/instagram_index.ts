@@ -436,32 +436,45 @@ async function shortWa(ctx: Ctx, rs: WaRange[]) {
   return url;
 }
 // Cevapta tek ve kısa WhatsApp bağlantısı olsun: tüm WhatsApp bağlantılarını ve numara satırlarını çıkar, en sona bir kez yaz
-function mergeWaLinks(ctx: Ctx, text: string) {
+// WhatsApp iletişim bloğu: cevapta WhatsApp bağlantısı ya da numarası geçiyorsa hepsi çıkarılır ve en sona
+// tek bir blok olarak eklenir: kısa hazır mesaj bağlantısı + "Aramak isterseniz telefon numaramız: …"
+async function mergeWaLinks(ctx: Ctx, text: string) {
   const host = SITE_URL.replace(/^https?:\/\//, "").replace(/\./g, "\\.");
-  const re = new RegExp("(https?:\\/\\/)?(api\\.)?wa\\.me\\/\\d+(\\?text=\\S*)?|(https?:\\/\\/)?(www\\.)?" + host + "\\/\\?wa=[a-z0-9]+", "gi");
+  const reLink = new RegExp("(https?:\\/\\/)?(api\\.)?wa\\.me\\/\\d+(\\?text=\\S*)?|(https?:\\/\\/)?(www\\.)?" + host + "\\/\\?wa=[a-z0-9]+", "gi");
   const num = waShow(ctx.cfg);
+  const local = num.replace(/\D/g, "").replace(/^0/, "");              // 5327222545
+  const reNum = new RegExp("(\\+?90[\\s-]?)?(\\(?0\\)?[\\s-]?)?" + local.split("").join("[\\s-]?"), "g");
   const rs = ctx.waRanges ?? [];
-  const links = text.match(re) ?? [];
-  const numCount = text.split(num).length - 1;
-  if (links.length < 2 && rs.length < 2 && numCount < 2 && !(links.length === 1 && ctx.waUrl && !links[0].includes(ctx.waUrl.replace(/^https?:\/\//, "")))) return text;
+  const hasLink = reLink.test(text); reLink.lastIndex = 0;
+  const hasNum = reNum.test(text); reNum.lastIndex = 0;
+  const hasLine = /^\s*WhatsApp\s*[:：]?\s*$/im.test(text);
+  if (!hasLink && !hasNum && !hasLine && !ctx.waUrl) return text;
   const combined = rs.length > 1 && text.includes("tarihlerinde müsaitliğimiz var");
-  const numLine = new RegExp("^WhatsApp\\s*:?\\s*" + num.replace(/ /g, "\\s*") + "\\s*$", "i");
-  let want = links.length > 0, wantPhone = false;
   const seen = new Set<string>();
-  let body = text.replace(re, "").split("\n").map((l) => l.replace(/\s+$/, "")).filter((l) => {
+  const tailEmoji = /\s*[:：]?\s*((?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F|\u200D|\s)*)$/u;
+  let body = text.replace(reLink, "").replace(reNum, "").split("\n").map((l) => {
+    let t = l.replace(/\s+$/, "");
+    // "WhatsApp'tan da yazabilirsiniz: 🙏" → "WhatsApp'tan da yazabilirsiniz 🙏"
+    t = t.replace(tailEmoji, (_m, e) => (e.trim() ? " " + e.trim() : ""));
+    return t.replace(/\(\s*\)/g, "").replace(/\s{2,}/g, " ");
+  }).filter((l) => {
     const k = l.trim();
     if (!k) return true;
-    if (numLine.test(k) || /^WhatsApp\s*:?$/i.test(k)) { want = true; return false; }
-    if (/^Aramak isterseniz/i.test(k)) { wantPhone = true; return false; }
+    if (/^(WhatsApp|Telefon|Tel|Aramak isterseniz[^:]*)\s*:?$/i.test(k) || /^Aramak isterseniz telefon numaramız/i.test(k)) return false;
     if (combined && k.includes("verdiğiniz tarihlerde müsaitliğimiz var")) return false;
     if (seen.has(k)) return false;
     seen.add(k); return true;
   }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  body = body.replace(/(WhatsApp'tan (?:da )?yazabilirsiniz|WhatsApp'tan ulaşabilirsiniz)\s*:\s*$/i, "$1.");
-  const tail = ctx.waUrl || num;
-  if (want && !body.includes(tail)) body += "\nWhatsApp: " + tail;
-  if ((want && ctx.waUrl) || wantPhone) body += "\n" + phoneLine(ctx.cfg);
-  return body;
+  const link = ctx.waUrl || await shortWaGeneric(ctx);
+  return body + "\nWhatsApp: " + link + "\n" + phoneLine(ctx.cfg);
+}
+// Tarihsiz genel hazır mesaj bağlantısı ("Merhaba Labella Bungalov, bilgi almak istiyorum.")
+async function shortWaGeneric(ctx: Ctx) {
+  const name = ctx.fac?.name || "Labella Bungalov";
+  const full = `https://wa.me/${waNumber(ctx.cfg)}?text=${encodeURIComponent(`Merhaba ${name}, bilgi almak istiyorum.`)}`;
+  let code = "genel";
+  if (!ctx.dry) code = await rpc<string>("_wa_put", { p_text: full }).catch(() => "");
+  return code ? `${SITE_URL}/?wa=${code}` : `https://wa.me/${waNumber(ctx.cfg)}`;
 }
 
 async function toolMusaitlik(ctx: Ctx, inp: any) {
@@ -576,8 +589,8 @@ async function toolDevret(ctx: Ctx, inp: any) {
   const silence = inp.sustur !== false;
   if (!ctx.dry) await rpc("_ig_handoff", { p_ig: ctx.a.ig_id, p_user: ctx.userId, p_hours: silence ? Number(ctx.cfg?.devret_saat) || 24 : 0, p_body: ozet });
   return silence
-    ? { tamam: true, not: "Bu konuşmada artık sen cevap vermeyeceksin. Müşteriye işletme sahibinin en kısa sürede buradan döneceğini söyle; acilse WhatsApp'ı ver.", whatsapp: waShow(ctx.cfg) }
-    : { tamam: true, not: "Soru işletme sahibine iletildi; sohbete devam edebilirsin. Müşteriye bunu en kısa sürede öğrenip döneceğinizi söyle, beklemek istemezse WhatsApp'ı ver.", whatsapp: waShow(ctx.cfg) };
+    ? { tamam: true, not: "Bu konuşmada artık sen cevap vermeyeceksin. Müşteriye işletme sahibinin en kısa sürede buradan döneceğini söyle ve beklemek istemezse WhatsApp'tan ya da telefonla ulaşabileceğini ekle; cevabın son satırına sadece \"WhatsApp:\" yaz (bağlantı ve numara otomatik eklenir)." }
+    : { tamam: true, not: "Soru işletme sahibine iletildi; sohbete devam edebilirsin. Müşteriye bunu en kısa sürede öğrenip döneceğinizi söyle; beklemek istemezse WhatsApp'tan ulaşabileceğini söylemek istersen son satıra sadece \"WhatsApp:\" yaz (bağlantı ve numara otomatik eklenir)." };
 }
 
 const TOOLS = [
@@ -704,6 +717,7 @@ KURALLAR
 - Müşteri sormadıkça tesis özelliklerini (havuz, jakuzi, metrekare vb.) anlatma.
 - Müşterinin kafası karışmış görünüyorsa (ör. "dolu diyor", "anlamadım"), tek kısa mesajla netleştir: hangi tarih dolu, hangi tarih müsait; sonra tek bir soru sor.
 - Kart bilgisi, kimlik numarası gibi bilgileri DM'den isteme, kabul etme; ödeme yalnızca güvenli rezervasyon sayfasından yapılır. IBAN paylaşma.
+- WHATSAPP / TELEFON: Müşteri WhatsApp'tan ya da telefonla işletmeyle görüşmek isterse, numara ya da bağlantı isterse ("WhatsApp'tan yazmak istiyorum", "numaranız ne", "link yok mu") devret aracını KULLANMA ve susma: kısa bir cümle yaz, sonuna "WhatsApp:" yazman yeterli; WhatsApp bağlantısı ve arama numarası cevabın sonuna otomatik eklenir. Numarayı ya da bağlantıyı kendin yazma. Örnek: "Tabii Ayşe Hanım, işletme sahibimize WhatsApp'tan ya da telefonla doğrudan ulaşabilirsiniz.\nWhatsApp:"
 - Müşteri açıkça gerçek biriyle konuşmak isterse, şikâyet ederse ya da mevcut bir rezervasyonla ilgili değişiklik/iptal/iade isterse: devret aracını sustur=true ile kullan. İndirim, pazarlık, sendika, özel organizasyon (evlilik teklifi, doğum günü), evcil hayvan, kapora gibi taleplerde sustur=false kullan; müşteriye işletme sahibinin en kısa sürede döneceğini söyle ve sohbete devam et. Bu sohbette aynı konuyu daha önce ilettiysen devret aracını tekrar çağırma ve bunu her cevapta yeniden hatırlatma.
 - Instagram DM üslubu: genelde 1-4 kısa cümle, düz metin. Markdown, yıldız, başlık kullanma. Emoji en fazla bir tane ve her mesajda değil. "Siz" diye hitap et, resmi ama sıcak ol.
 - Müşteri sadece selam verdiyse ("merhaba", "iyi günler", "selam" gibi, başka bir şey sormadan): çok kısa, 1-2 cümlelik sıcak bir karşılama yaz ve nasıl yardımcı olabileceğini sor. Örnek: "Merhabalar Ayşe Hanım, hayırlı günler 🌿 Size yardımcı olmaktan memnuniyet duyarız, hangi konuda yardımcı olabiliriz?" Bu durumda tesisi anlatma.
@@ -731,7 +745,7 @@ ${ctx.web ? "KANAL: Bu konuşma Instagram değil, labellabungalov.com web sitesi
 ${ctx.cfg?.fiyat === false ? "FİYAT: Şu an fiyat verilmiyor, hiçbir rakam söyleme. Fiyat soran müşteriye önce hangi tarihler arasında ve kaç kişi konaklamak istediğini sor (ikisini aynı mesajda). Tarihleri öğrenince musaitlik aracıyla bak (kişi sayısını müşteri söylemediyse kisi alanını boş bırak, uydurma; araç önce kişi sayısını sordurur); müşteri sohbette evcil hayvan, bebek, doğum günü, evlilik teklifi, erken giriş gibi bir ayrıntı söylediyse bunu musaitlik aracına ek_not olarak ver (WhatsApp'a giden hazır mesaja ve işletme sahibine giden bildirime eklenir); müsaitse aracın verdiği hazir_cevap metnini aynen gönder, başka bir şey ekleme. Müşteri senin önerdiğin tarihlerden birini seçerse (\"29 Aralık olsun\", \"onu alayım\", \"29 aralık hakkında alayım\") hangi aralığı kastettiğini önceki mesajından bul (ör. 29 Aralık giriş, 31 Aralık çıkış), musaitlik aracını onerilen_tarih=true ile çağır ve müsaitliği tekrar söylemeden doğrudan WhatsApp adımına geç. Müşteri birden fazla tarih sorarsa her tarih için musaitlik aracını çağır ama hepsine TEK mesajla ve TEK WhatsApp bağlantısıyla cevap ver (aracın son verdiği bağlantı hepsini içerir). Müşteri daha önce bir tarih için cevap aldıktan sonra \"bir de\", \"ayrıca\" diye EK bir tarih sorarsa önceki tarihi de musaitlik aracıyla yeniden kontrol et ki tek cevapta ikisi birlikte olsun; tarihi değiştiriyorsa (\"onun yerine\") sadece yeni tarihe bak.\n" : ""}
 REZERVASYON SAYFASI: ${f.on && f.pay?.on ? "Sayfada müsait günler ve fiyat görünür; misafir kapora ya da tamamını kartla öder, ödeme yapılınca rezervasyon kesinleşir." : "Sayfada müsait günler görünür ve misafir talep bırakır; sayfada fiyat görünmez ve online ödeme yoktur. Fiyatı ve kapora bilgisini işletme sahibi WhatsApp'tan ya da buradan iletir; tarihler kapora ödenince kesinleşir."}
 TESİS: ${name} · ${total || 5} bungalov · en az ${Math.max(1, Number(f.pay?.min_nights) || 1)} gece
-WhatsApp: ${waShow(ctx.cfg)}\nGOOGLE SAYFAMIZ (adres, yol tarifi, arama, WhatsApp, puan ve yorumlar): ${googleUrl(ctx.cfg)}
+WhatsApp ve telefon: cevabının son satırına "WhatsApp:" yazarsan bağlantı ve numara otomatik eklenir; numarayı kendin yazma.\nGOOGLE SAYFAMIZ (adres, yol tarifi, arama, WhatsApp, puan ve yorumlar): ${googleUrl(ctx.cfg)}
 ${first ? "\nBu müşteriyle ilk konuşman: cevabına sıcak bir selamla başla (adıyla hitap ederek, ör. \"Merhabalar Ayşe Hanım,\"), kendini tanıtma, sonra doğrudan soruyu cevapla." : ""}
 
 BİLGİ (işletme sahibinin yazdığı; doğru kabul et)
@@ -774,7 +788,7 @@ async function askAI(ctx: Ctx, history: any[], first: boolean): Promise<string> 
     const content = j.content ?? [];
     const uses = content.filter((c: any) => c.type === "tool_use");
     if (j.stop_reason !== "tool_use" || !uses.length) {
-      return mergeWaLinks(ctx, content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim());
+      return await mergeWaLinks(ctx, content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim());
     }
     messages.push({ role: "assistant", content });
     const results = [];
