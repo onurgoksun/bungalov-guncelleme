@@ -1,18 +1,18 @@
 {
- "build": 122,
- "version": "4.66",
+ "build": 123,
+ "version": "4.67",
  "notes": [
-  "Asistan: cevap düzeltme, üslup ayarları, web sohbet kodu"
+  "Asistan: Facebook sayfası (Messenger) bağlantısı"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_122_windows.pck",
-  "sha256": "e3541eaf115f9e8d40cc40d23772d802c763a09899735b8ac85fe53b002d8cc1",
-  "size": 4290208
+  "file": "paketler/bungalov_123_windows.pck",
+  "sha256": "1be4c366c15701278bf645fe0b9acebdcc37874a98f4ee1ab5003e691ac97e9b",
+  "size": 4285328
  },
  "android": {
-  "file": "paketler/bungalov_122_android.pck",
-  "sha256": "e3541eaf115f9e8d40cc40d23772d802c763a09899735b8ac85fe53b002d8cc1",
-  "size": 4290208
+  "file": "paketler/bungalov_123_android.pck",
+  "sha256": "1be4c366c15701278bf645fe0b9acebdcc37874a98f4ee1ab5003e691ac97e9b",
+  "size": 4285328
  }
 }
