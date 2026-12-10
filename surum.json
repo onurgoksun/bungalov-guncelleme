@@ -1,18 +1,18 @@
 {
- "build": 108,
- "version": "4.52",
+ "build": 109,
+ "version": "4.53",
  "notes": [
-  "Telefonda giriş ve merkez ekranı ekran genişliğine sığıyor (yön açılışta geç belli olsa bile)."
+  "Telefonda bulanık görüntü düzeltildi: yazılar ekranın gerçek çözünürlüğünde çiziliyor."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_108_windows.pck",
-  "sha256": "a4f816ea28708340012a259fa821a5301db197f21309d145aab4ac47e337424c",
-  "size": 4304944
+  "file": "paketler/bungalov_109_windows.pck",
+  "sha256": "6f0520caa4317aa66e81fc084aad3cd38243575c97476479d2ef3fde645e7f62",
+  "size": 4305840
  },
  "android": {
-  "file": "paketler/bungalov_108_android.pck",
-  "sha256": "a4f816ea28708340012a259fa821a5301db197f21309d145aab4ac47e337424c",
-  "size": 4304944
+  "file": "paketler/bungalov_109_android.pck",
+  "sha256": "6f0520caa4317aa66e81fc084aad3cd38243575c97476479d2ef3fde645e7f62",
+  "size": 4305840
  }
 }
