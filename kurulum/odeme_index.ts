@@ -70,8 +70,14 @@ class Pricing {
     const b = this.bungalow(bid);
     if (!b) return 0;
     if (this.isPriceDay(date)) return Number(b.special ?? b.price);
-    if (isWeekendNight(date)) return Number(b.weekend ?? b.price);
+    if (this.isWeekendNight(date)) return Number(b.weekend ?? b.price);
     return Number(b.price);
+  }
+  // Tesisin Fiyatlar'da seçtiği hafta sonu geceleri (0 = Pazartesi); seçilmemişse Cuma ve Cumartesi
+  isWeekendNight(date) {
+    const wd = (this.d.settings || {}).weekend_days;
+    if (Array.isArray(wd)) return wd.map(Number).includes(weekday(date));
+    return isWeekendNight(date);
   }
   price(bid, date) {
     const p = (this.d.prices || {})[date];
@@ -92,7 +98,7 @@ class Pricing {
   streakEligible(date) {
     const st = this.streak();
     if (this.isPriceDay(date)) return st.special;
-    if (isWeekendNight(date)) return st.weekend;
+    if (this.isWeekendNight(date)) return st.weekend;
     return true;
   }
   streakOff(date, n) {
