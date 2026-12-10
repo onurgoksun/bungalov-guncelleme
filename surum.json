@@ -1,18 +1,18 @@
 {
- "build": 110,
- "version": "4.54",
+ "build": 111,
+ "version": "4.55",
  "notes": [
-  "Telefonda alt menünün ekranın ortasında kalması düzeltildi."
+  "iPhone/iPad: yeni sürüm uyarısı artık sadece sürüm gerçekten hazır olunca çıkıyor."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_110_windows.pck",
-  "sha256": "dfc3da8c9b0b7e6c8bab54b62a17c9386f8e22356e42073eb13e9963ba23b0af",
-  "size": 4306080
+  "file": "paketler/bungalov_111_windows.pck",
+  "sha256": "d03682718dc36c6fa1dc0b3afb40a40f8ce5e82707107f4c927464110c931557",
+  "size": 4306576
  },
  "android": {
-  "file": "paketler/bungalov_110_android.pck",
-  "sha256": "dfc3da8c9b0b7e6c8bab54b62a17c9386f8e22356e42073eb13e9963ba23b0af",
-  "size": 4306080
+  "file": "paketler/bungalov_111_android.pck",
+  "sha256": "d03682718dc36c6fa1dc0b3afb40a40f8ce5e82707107f4c927464110c931557",
+  "size": 4306576
  }
 }
