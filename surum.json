@@ -1,18 +1,18 @@
 {
- "build": 98,
- "version": "4.42",
+ "build": 99,
+ "version": "4.43",
  "notes": [
-  "Windows: bazen tıklamanın ancak başka pencereye geçip dönünce gerçekleşmesi düzeltildi"
+  "Asistan sekmesinde web sitesinden yazanların adı görünüyor"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_98_windows.pck",
-  "sha256": "111db10239ca53bd2bfa7bee4c65119b214409227fbc54d2b3332c389d02b8e0",
-  "size": 4238464
+  "file": "paketler/bungalov_99_windows.pck",
+  "sha256": "993ddf9f38ad8a71ff6e1b03f782a52e13ea1360045cc67f531f7205e9273d5a",
+  "size": 4238560
  },
  "android": {
-  "file": "paketler/bungalov_98_android.pck",
-  "sha256": "111db10239ca53bd2bfa7bee4c65119b214409227fbc54d2b3332c389d02b8e0",
-  "size": 4238464
+  "file": "paketler/bungalov_99_android.pck",
+  "sha256": "993ddf9f38ad8a71ff6e1b03f782a52e13ea1360045cc67f531f7205e9273d5a",
+  "size": 4238560
  }
 }
