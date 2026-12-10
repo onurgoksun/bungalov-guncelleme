@@ -1,18 +1,18 @@
 {
- "build": 107,
- "version": "4.51",
+ "build": 108,
+ "version": "4.52",
  "notes": [
-  "Açılış ekranı artık yalnızca giriş formu: kullanıcı adı, şifre, Beni hatırla, Şifreyi göster, Şifremi unuttum, Giriş yap."
+  "Telefonda giriş ve merkez ekranı ekran genişliğine sığıyor (yön açılışta geç belli olsa bile)."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_107_windows.pck",
-  "sha256": "ed0d4f9c6b88cab067fda8d3b13741709500d21c3c32838cdd8e95ca52ece105",
-  "size": 4304112
+  "file": "paketler/bungalov_108_windows.pck",
+  "sha256": "a4f816ea28708340012a259fa821a5301db197f21309d145aab4ac47e337424c",
+  "size": 4304944
  },
  "android": {
-  "file": "paketler/bungalov_107_android.pck",
-  "sha256": "ed0d4f9c6b88cab067fda8d3b13741709500d21c3c32838cdd8e95ca52ece105",
-  "size": 4304112
+  "file": "paketler/bungalov_108_android.pck",
+  "sha256": "a4f816ea28708340012a259fa821a5301db197f21309d145aab4ac47e337424c",
+  "size": 4304944
  }
 }
