@@ -1,18 +1,18 @@
 {
- "build": 118,
- "version": "4.62",
+ "build": 119,
+ "version": "4.63",
  "notes": [
-  "Asistan: Instagram bağlantı rehberi ve sorularla bilgi hazırlama"
+  "Yeni ad ve logo: Haiko"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_118_windows.pck",
-  "sha256": "42e85f9f63eac582c17933aed7949f760db5432a23fb05f1264d7214f2f4df16",
-  "size": 4348144
+  "file": "paketler/bungalov_119_windows.pck",
+  "sha256": "99b6fb563c27a0b11b723c7e956f200c519a3a8bf6e4584c16eaf37c1e8375d8",
+  "size": 4269008
  },
  "android": {
-  "file": "paketler/bungalov_118_android.pck",
-  "sha256": "42e85f9f63eac582c17933aed7949f760db5432a23fb05f1264d7214f2f4df16",
-  "size": 4348144
+  "file": "paketler/bungalov_119_android.pck",
+  "sha256": "99b6fb563c27a0b11b723c7e956f200c519a3a8bf6e4584c16eaf37c1e8375d8",
+  "size": 4269008
  }
 }
