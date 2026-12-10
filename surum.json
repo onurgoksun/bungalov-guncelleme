@@ -1,18 +1,18 @@
 {
- "build": 120,
- "version": "4.64",
+ "build": 121,
+ "version": "4.65",
  "notes": [
-  "Yönetim paneli: işletmeler, paketler, kota ve maliyet"
+  "Yönetim paneli: tahmini API bakiyesi"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_120_windows.pck",
-  "sha256": "c7eef9e8bdf106a1cef791fc912b02fc255c109c8a911ee6531dcee7271452a0",
-  "size": 4282048
+  "file": "paketler/bungalov_121_windows.pck",
+  "sha256": "9201543de37576169a1aa22b3b88bacc04489dc54c021dac194d026e868d80be",
+  "size": 4284064
  },
  "android": {
-  "file": "paketler/bungalov_120_android.pck",
-  "sha256": "c7eef9e8bdf106a1cef791fc912b02fc255c109c8a911ee6531dcee7271452a0",
-  "size": 4282048
+  "file": "paketler/bungalov_121_android.pck",
+  "sha256": "9201543de37576169a1aa22b3b88bacc04489dc54c021dac194d026e868d80be",
+  "size": 4284064
  }
 }
