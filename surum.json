@@ -1,20 +1,20 @@
 {
- "build": 129,
- "version": "4.73",
+ "build": 130,
+ "version": "4.74",
  "notes": [
-  "Yeni görünüm: Haiko renkleri (turuncu, krem, koyu) ve daha belirgin cam yüzeyler.",
-  "Takvim baştan yenilendi: yuvarlak rezervasyon kapsülleri, misafir baş harfleri, kaynak simgeleri (Airbnb, web, telefon), bungalov doluluk halkaları.",
-  "Yeni bungalov simgeleri; Bugün panelinde simgeli özet kutuları ve simgeli düğmeler."
+  "Misafirler: simgeli özet, kaynak simgeleri (Airbnb, web, telefon), ödeme çubuğu ve sade kartlar.",
+  "Rezervasyon penceresi ve formu simgeli: bungalov seçimi kulübe simgeleriyle, boş/dolu bir bakışta.",
+  "Muhasebe: gelen, giden, kasa ve alınacak para simgeli kutularda; Ayarlar'da bungalov simgeleri."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_129_windows.pck",
-  "sha256": "4fa3cf75bbf8460a2d28d5c3356cfe30bffdefedcd6997f9acc2cc81e09fd592",
-  "size": 4331840
+  "file": "paketler/bungalov_130_windows.pck",
+  "sha256": "528fe425001cf37772bdaa0e19b8dbacaff44f65e96f0361f5c57d428c8a1eb3",
+  "size": 4336080
  },
  "android": {
-  "file": "paketler/bungalov_129_android.pck",
-  "sha256": "4fa3cf75bbf8460a2d28d5c3356cfe30bffdefedcd6997f9acc2cc81e09fd592",
-  "size": 4331840
+  "file": "paketler/bungalov_130_android.pck",
+  "sha256": "528fe425001cf37772bdaa0e19b8dbacaff44f65e96f0361f5c57d428c8a1eb3",
+  "size": 4336080
  }
 }
