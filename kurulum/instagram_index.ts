@@ -172,6 +172,9 @@ const PRICE_OUT = Number(env("AI_PRICE_OUT", "10"));
 const IG_LOGIN_APP_ID = env("IG_LOGIN_APP_ID");
 const IG_LOGIN_SECRET = env("IG_LOGIN_SECRET");
 const IG_CONNECT_URI = env("SUPABASE_URL") + "/functions/v1/instagram/ig-baglan";
+// Haiko uygulamasının "Facebook Login for Business" yapılandırması (Instagram girişiyle uyumlu). Yeni Meta uygulamalarında
+// eski "Instagram ile giriş" (instagram.com/oauth) kapalı; giriş facebook.com/dialog/oauth + config_id ile yapılır.
+const IG_LOGIN_CONFIG_ID = env("IG_LOGIN_CONFIG_ID", "1201848425701727");
 // Dolar / milyon token (Anthropic fiyat listesi): [girdi, çıktı]
 const PRICES: Record<string, [number, number]> = { haiku: [0.10, 0.50], sonnet: [PRICE_IN, PRICE_OUT], opus: [5, 25] };
 function aiCost(u: any, model = AI_MODEL): number {
@@ -1383,10 +1386,10 @@ async function connectStart(url: URL): Promise<Response> {
     return infoPage(false, "Instagram bağlantısı henüz hazır değil", "Sistemin Instagram girişi ayarları tamamlanınca bu düğme çalışacak. Lütfen daha sonra tekrar deneyin.", 503);
   }
   const q = new URLSearchParams({
-    client_id: IG_LOGIN_APP_ID, redirect_uri: IG_CONNECT_URI, response_type: "code", state: s,
-    scope: "instagram_business_basic,instagram_business_manage_messages,instagram_business_manage_comments",
+    client_id: IG_LOGIN_APP_ID, config_id: IG_LOGIN_CONFIG_ID, redirect_uri: IG_CONNECT_URI, response_type: "code",
+    override_default_response_type: "true", state: s,
   });
-  return Response.redirect("https://www.instagram.com/oauth/authorize?" + q.toString(), 302);
+  return Response.redirect(`https://www.facebook.com/${VER}/dialog/oauth?` + q.toString(), 302);
 }
 
 async function connectFinish(url: URL): Promise<Response> {
@@ -1396,21 +1399,28 @@ async function connectFinish(url: URL): Promise<Response> {
   const take = await rpc<{ facility_id: string; slug: string } | null>("_ig_connect_take", { p_nonce: state }).catch(() => null);
   if (!take?.facility_id) return infoPage(false, "Bağlantının süresi doldu", "Uygulamadaki \"Instagram'ı bağla\" düğmesine yeniden basın.", 400);
   try {
-    const form = new URLSearchParams({ client_id: IG_LOGIN_APP_ID, client_secret: IG_LOGIN_SECRET, grant_type: "authorization_code", redirect_uri: IG_CONNECT_URI, code });
-    const r1 = await fetch("https://api.instagram.com/oauth/access_token", { method: "POST", body: form, signal: AbortSignal.timeout(15000) });
+    // Kod -> erişim anahtarı (Facebook Login for Business: genellikle süresiz işletme sistem kullanıcısı anahtarı)
+    const q1 = new URLSearchParams({ client_id: IG_LOGIN_APP_ID, client_secret: IG_LOGIN_SECRET, redirect_uri: IG_CONNECT_URI, code });
+    const r1 = await fetch(HOST.fb + "/" + VER + "/oauth/access_token?" + q1.toString(), { signal: AbortSignal.timeout(15000) });
     const j1 = await r1.json().catch(() => ({}));
-    if (!r1.ok || !j1.access_token) throw new Error(j1.error_message ?? j1.error?.message ?? "HTTP " + r1.status);
-    // Kısa süreli anahtarı 60 günlüğe çevir (bakım işi sonra kendisi yeniler)
-    const q2 = new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: IG_LOGIN_SECRET, access_token: String(j1.access_token) });
-    const r2 = await fetch(HOST.ig + "/access_token?" + q2.toString(), { signal: AbortSignal.timeout(15000) });
-    const j2 = await r2.json().catch(() => ({}));
-    const token = String(j2.access_token ?? j1.access_token);
-    const me = await graph("/me?fields=user_id,username", token, {}, "ig");
-    const igId = String(me.user_id ?? "");
-    if (!igId) throw new Error("Instagram hesabı okunamadı");
-    await rpc("_ig_account_set", { p_ig: igId, p_fid: take.facility_id, p_slug: take.slug, p_username: String(me.username ?? ""),
-      p_token: token, p_env_sig: "", p_refreshed: true, p_mode: "ig" });
-    await graph("/me/subscribed_apps?subscribed_fields=messages,comments", token, { method: "POST" }, "ig").catch((e) => log("abonelik:", e.message));
+    if (!r1.ok || !j1.access_token) throw new Error(j1.error?.message ?? "HTTP " + r1.status);
+    let token = String(j1.access_token);
+    let who = await identify(token).catch(() => null);
+    if (!who) {
+      // Kullanıcı anahtarı geldiyse: sayfalar üzerinden bağlı Instagram işletme hesabını bul, sayfa anahtarını kullan
+      const pages: any[] = (await graph("/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&limit=50", token, {}, "fb").catch(() => ({ data: [] }))).data ?? [];
+      const pg = pages.find((x) => x.instagram_business_account?.id);
+      if (pg) {
+        token = String(pg.access_token);
+        who = { mode: "fb", igId: String(pg.instagram_business_account.id), username: String(pg.instagram_business_account.username ?? "") };
+      }
+    }
+    if (!who) throw new Error("Girişte bir Instagram işletme hesabı seçilmedi");
+    const me = { username: who.username };
+    await rpc("_ig_account_set", { p_ig: who.igId, p_fid: take.facility_id, p_slug: take.slug, p_username: who.username,
+      p_token: token, p_env_sig: "", p_refreshed: true, p_mode: who.mode });
+    const sub = who.mode === "fb" ? `/${who.igId}/subscribed_apps?subscribed_fields=messages,comments` : "/me/subscribed_apps?subscribed_fields=messages,comments";
+    await graph(sub, token, { method: "POST" }, who.mode).catch((e) => log("abonelik:", e.message));
     return infoPage(true, "Instagram bağlandı", `@${String(me.username ?? "").replace(/[<>&"]/g, "")} hesabı asistanınıza bağlandı. Uygulamaya dönebilirsiniz; Asistan sekmesinde açma düğmesiyle asistanı başlatın.`);
   } catch (e) {
     log("Instagram girişi hatası:", e instanceof Error ? e.message : e);
