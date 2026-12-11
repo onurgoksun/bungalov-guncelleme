@@ -1,18 +1,18 @@
 {
- "build": 136,
- "version": "4.80",
+ "build": 137,
+ "version": "4.81",
  "notes": [
-  "Takvim artık fareyle tutup çekilerek ve trackpad ile iki parmakla kaydırılabiliyor; iPhone tarih seçicisi gibi süzülüp en yakın güne oturuyor."
+  "Düzeltme: dokunmatik ekranda takvimi kaydırınca tarihlerin bozulması (boş takvim, '%d – %d' başlığı) giderildi."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_136_windows.pck",
-  "sha256": "28cf2d11d04b3a3a609d921c6eae45f9fcfa3fe0f67fae317a4108f901fdb4b5",
-  "size": 4348496
+  "file": "paketler/bungalov_137_windows.pck",
+  "sha256": "c690c0866a7110e35e51cbf567b084fdf534822b94f56d18936ae24d8e4a2c6d",
+  "size": 4348912
  },
  "android": {
-  "file": "paketler/bungalov_136_android.pck",
-  "sha256": "28cf2d11d04b3a3a609d921c6eae45f9fcfa3fe0f67fae317a4108f901fdb4b5",
-  "size": 4348496
+  "file": "paketler/bungalov_137_android.pck",
+  "sha256": "c690c0866a7110e35e51cbf567b084fdf534822b94f56d18936ae24d8e4a2c6d",
+  "size": 4348912
  }
 }
