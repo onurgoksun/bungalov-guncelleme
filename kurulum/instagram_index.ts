@@ -450,7 +450,7 @@ function splitText(t: string, max: number): string[] {
 
 // ---------------------------------------------------------------- araçlar: müsaitlik, doluluk, devret
 type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean; waRanges?: WaRange[]; lastBot?: string; web?: boolean; waUrl?: string; model?: string; ktb?: string };
-type WaRange = { ci: string; co: string; guests: number; units: number; note?: string };
+type WaRange = { ci: string; co: string; guests: number; units: number; note?: string; rez?: boolean };
 
 function bookingLink(slug: string, ci: string, co: string, units: number, guests: number) {
   const p = new URLSearchParams({ t: slug || SLUG, ci, co });
@@ -501,7 +501,8 @@ function waLinkMulti(ctx: Ctx, rs: WaRange[]) {
   const dates = rs.map((r) => range(r) + (sameG && sameU || !who(r.guests, r.units) ? "" : ` (${who(r.guests, r.units)})`)).join(" ve ");
   const w = sameG && sameU ? who(rs[0].guests, rs[0].units) : "";
   const notes = [...new Set(rs.map((r) => cleanNote(r.note)).filter(Boolean))].join(" ");
-  const text = `Merhaba, ${dates}${w ? ", " + w : ""}.${notes ? " " + notes : ""} Fiyat alabilir miyim?`;
+  const sonu = rs.some((r) => r.rez) ? "Rezervasyon yapmak istiyorum." : "Fiyat alabilir miyim?";
+  const text = `Merhaba, ${dates}${w ? ", " + w : ""}.${notes ? " " + notes : ""} ${sonu}`;
   const enc = encodeURIComponent(text).replace(/%20/g, "+").replace(/%2C/gi, ",").replace(/%3F/gi, "?").replace(/%2F/gi, "/");
   return `https://wa.me/${waNumber(ctx.cfg)}?text=${enc}`;
 }
@@ -556,6 +557,7 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
   const units = Math.min(10, Math.max(1, Math.round(Number(inp.bungalov_sayisi) || 1)));
   const guests = Math.min(50, Math.max(0, Math.round(Number(inp.kisi) || 0)));
   const ekNot = cleanNote(inp.ek_not);
+  const rez = inp.rezervasyon === true;
   if (!DATE_RE.test(ci) || !DATE_RE.test(co)) return { hata: "Tarihler YYYY-AA-GG biçiminde olmalı." };
   if (co <= ci) return { hata: "Çıkış tarihi girişten sonra olmalı." };
   if (ci < todayTR()) return { hata: "Giriş tarihi geçmişte." };
@@ -586,7 +588,7 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
     const offered = inp.onerilen_tarih === true || (!!ctx.lastBot && ctx.lastBot.includes(dm(ci) + " giriş") && ctx.lastBot.includes(dm(co) + " çıkış"));
     const rs = (ctx.waRanges ??= []);
     const ex = rs.find((r) => r.ci === ci && r.co === co);
-    if (ex) { if (ekNot) ex.note = ekNot; } else rs.push({ ci, co, guests, units, note: ekNot });
+    if (ex) { if (ekNot) ex.note = ekNot; if (rez) ex.rez = true; } else rs.push({ ci, co, guests, units, note: ekNot, rez });
     if (ekNot) for (const r of rs) if (!r.note) r.note = ekNot;
     if (rs.length > 1) {
       return {
@@ -596,7 +598,7 @@ async function toolMusaitlik(ctx: Ctx, inp: any) {
         hazir_cevap: `[HİTAP], ${rs.map((r) => trRange(r.ci, r.co)).join(" ve ")} tarihlerinde müsaitliğimiz var. Fiyatlar dönemsel olarak değişiklik gösterebildiği için rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim. Mesajınız hazır, bağlantıya dokunmanız yeterli.\nWhatsApp: ${await shortWa(ctx, rs)}`,
       };
     }
-    const waUrl1 = await shortWa(ctx, [rs.find((r) => r.ci === ci && r.co === co) ?? { ci, co, guests, units, note: ekNot }]);
+    const waUrl1 = await shortWa(ctx, [rs.find((r) => r.ci === ci && r.co === co) ?? { ci, co, guests, units, note: ekNot, rez }]);
     return {
       musait: true, giris: pretty(ci), cikis: pretty(co), gece: n, bungalov: units, kisi_notu: note,
       fiyat: "GİZLİ — rakam söyleme. Cevabın YALNIZCA hazir_cevap metni olsun: [HİTAP] yerine hitabı yaz: sohbetin ilk mesajıysa \"Merhabalar İclal Hanım\" (adı yoksa \"Merhabalar efendim\"), sohbet zaten sürüyorsa tekrar merhaba deme, sadece \"İclal Hanım\" ya da \"Efendim\" yaz, geri kalanını kelimesi kelimesine aynen yaz. Başka hiçbir şey ekleme (özellik, kahvaltı, havuz, açıklama, emoji yok). Müşteri aynı mesajda başka bir şey de sorduysa: mesaja yine [HİTAP] ile başla, hazir_cevap'taki iki cümleyi yaz, ek sorunun cevabını bunlardan sonra ve bağlantıdan önce tek kısa cümleyle ekle; bağlantı her zaman en sonda kalsın.",
@@ -679,6 +681,7 @@ const TOOLS = [
         bungalov_sayisi: { type: "integer", description: "Kaç bungalov (varsayılan 1)" },
         kisi: { type: "integer", description: "Toplam kişi sayısı (biliniyorsa)" },
         ek_not: { type: "string", description: "Müşterinin bu konaklama için söylediği önemli ayrıntı varsa (evcil hayvan, bebek/çocuk, doğum günü, evlilik teklifi, erken giriş, özel istek…), WhatsApp'a gidecek hazır mesaja ve işletme sahibine giden bildirime eklenmek üzere MÜŞTERİNİN AĞZINDAN tek kısa cümle. Ör: \"Yanımızda küçük bir köpeğimiz olacak.\" ya da \"Eşimin doğum günü için süsleme rica ediyoruz.\" Önceki mesajlarda söylediyse onu da yaz. Ayrıntı yoksa boş bırak." },
+        rezervasyon: { type: "boolean", description: "Müşteri fiyat değil doğrudan rezervasyon yapmak / başlatmak / yer ayırtmak istediğini söylediyse true (WhatsApp'a gidecek hazır mesaj 'Rezervasyon yapmak istiyorum' olur)" },
         onerilen_tarih: { type: "boolean", description: "Müşteri, senin daha önce müsait diye önerdiğin tarihlerden birini seçtiyse true" },
       },
       required: ["giris", "cikis"],
@@ -872,6 +875,14 @@ KURALLAR
 - Kapanış ve teşekkür cevaplarında (müşteri "teşekkürler", "tamam", "sağ olun" derse) kısa kal: "Rica ederiz efendim, ilginiz için teşekkür ederiz. Merak ettiğiniz bir şey olursa buradayız." yeterli. "İçiniz rahat olsun", "gönül rahatlığıyla", "hiç merak etmeyin", "aklınıza takılan her şey için 7/24 buradayız" gibi gereksiz dolgu ve abartılı güvence sözleri kullanma.
 - GÖRSEL/GÖNDERİ: "[bir görsel paylaştı]" ya da "[bir gönderi/reels paylaştı]" müşterinin bir fotoğraf, reklam görseli ya da gönderimizi paylaştığı anlamına gelir; içeriğini göremezsin ama bunu ASLA söyleme ("göremiyorum", "görüntüleyemiyorum", "açamıyorum" deme, görsel hakkında yorum yapma). Müşteri yanında bir şey yazdıysa yalnızca yazdığına cevap ver. Hiçbir şey yazmadıysa kısa karşıla: "Merhabalar Ayşe Hanım, size nasıl yardımcı olabiliriz?" (sohbet sürüyorsa merhaba demeden "Efendim, size nasıl yardımcı olabiliriz?").
 - KİŞİ SAYISI: Müşteri kişi sayısını söyleyince sığıp sığmadığı hakkında yorum YAPMA ("3 kişi için bungalovumuz uygun olur", "4 kişi rahatça sığar" gibi cümleler kurma); bir bungalov 5 kişiye kadar alır, bu zaten normaldir. Yalnızca musaitlik aracı kişi sayısının fazla olduğunu söylerse bundan bahset. Kısa bir "Teşekkürler" ile doğrudan bir sonraki adıma geç. Çocuk ya da bebek varsa ("2 yetişkin 1 çocuk") kisi alanına toplamı yaz, ek_not'a "2 yetişkin 1 çocuğuz." gibi yaz. Örnek — bot hafta sonlarını önermişti, müşteri: "2 yetişkin bir çocuk" → sen: "Teşekkürler İsa Bey. 11-13, 18-20 ve 25-27 Aralık hafta sonlarından hangisini düşünüyorsunuz?"
+- GÜVEN ENDİŞESİ: Müşteri dolandırıcılık, sahte ilan, "IBAN'a para göndermekten çekiniyorum", "gerçek misiniz" gibi bir tereddüt yazarsa savunmaya geçme, endişesini anladığını söyle; kısa ve sakin cevap ver: resmi izin belgemiz olduğunu (belge_gonder aracıyla doğrulama kartını gönder), Google sayfamızdaki misafir yorumlarına bakabileceğini ve dilerse rezervasyondan önce görüntülü görüşmeyle tesisi canlı görebileceğini söyle. Israr etme, baskı kurma.
+- ÖNCEKİ CEVABINI GERİ ALMA: Müsaitlik aracından gelen tarihler ve önerdiğin alternatifler kontrol edilmiştir; sonradan "henüz kontrol etmemiştim", "kesin değil" gibi cümlelerle geri alma. Müşteri "teşekkürler/tamam" deyince konuyu yeniden açma, kısa kapanış yap.
+- FİYAT SÖZÜ VERME: Fiyatı sen söylemediğin sürece "net fiyatı ileteyim", "fiyatı hemen söyleyeyim", "tarihi seçince fiyatı iletirim" gibi sözler verme; "müsaitliğe bakalım" de, fiyat için WhatsApp'a yönlendir.
+- HAFTA SONU BELİRSİZSE: Müşteri yalnızca "hafta sonu" / "bu hafta sonu" deyip hangi geceleri istediğini söylemediyse varsayım yapma; tek soruyla netleştir: "Cuma mı Cumartesi giriş mi düşünüyorsunuz, kaç gece kalmak istersiniz?" Müşteri "Cumartesi giriş Pazar çıkış" gibi açıkça söylediyse doğrudan o geceye bak.
+- REZERVASYON İSTEĞİ: Müşteri "rezervasyon yapmak/başlatmak istiyorum", "yer ayırtalım" derse musaitlik aracını rezervasyon=true ile çağır; kapora alındığını ve kapora ile ödeme bilgilerini rezervasyon sorumlumuzun WhatsApp'tan ileteceğini kısaca söyle.
+- NE ZAMAN DÖNÜLÜR: Müşteri "şu an yazayım mı, aktif misiniz, ne zaman cevap verirsiniz" diye sorarsa "bilmiyorum" deme; "Şimdi yazabilirsiniz, rezervasyon sorumlumuz en kısa sürede dönüş yapar" de.
+- REKLAM VE OTOMATİK MESAJLAR: Ürün satan, link gönderen, başka bir işletmenin otomatik karşılama mesajı gibi konaklamayla ilgisi olmayan mesajlara en fazla BİR kez kısa ve kibar cevap ver; aynı kişiye ikinci kez cevap gerekiyorsa cevap metni olarak yalnızca "-" yaz (sistem bunu göndermez). İş birliği/tanıtım teklifleri için işletme sahibine ilettiğini söylemen yeterli.
+- KİŞİSEL ÜZÜCÜ DURUM: Müşteri hastalık, vefat, kaza gibi üzücü bir durumdan bahsederse önce kısa ve içten "Geçmiş olsun" de; satış, tarih ya da kapora konusu açma; işletme sahibine ilet (devret).
 - BELGE: Müşteri TÜRSAB belgesi, turizm/işletme belgesi, ruhsat, izin, lisans ya da "resmi misiniz, belgeniz var mı" diye sorarsa belge_gonder aracını kullan. Belgemizin adı: Kültür ve Turizm Bakanlığı "Turizm Amaçlı Kiralanan Konut İzin Belgesi"; 5 bungalovumuzun her birinin ayrı izin belgesi var. TÜRSAB sorulursa kısaca açıkla: "TÜRSAB belgesi seyahat acentelerinin aldığı bir belgedir; bungalov gibi turizm amaçlı kiralanan konutlar için gerekli olan belge Kültür ve Turizm Bakanlığı'nın verdiği izin belgesidir ve tüm bungalovlarımızda bu belge mevcut." Başka bir belgeye sahip olduğumuzu iddia etme. Müşteri vergi levhası, tapu, kimlik, imar, fatura, sözleşme, sigorta poliçesi gibi kamuya açık olmayan belgeleri isterse kibarca: "İşletmemizin kamuya açık olmayan belgelerini paylaşamıyoruz; Bakanlık izin belgemizi ve resmi doğrulama bağlantısını iletebiliriz." Devret aracını kullanma.
 - GOOGLE SAYFAMIZ: Genel bilgi isteyene yaptığın kısa tanıtımın sonunda ve adres, konum, yol tarifi, nasıl gelinir, yorumlar, puan, "güvenilir mi" gibi sorularda Google sayfamızın bağlantısını ver: "Adresimizi, yol tarifini, misafir yorumlarımızı ve iletişim bilgilerimizi Google sayfamızda görebilirsiniz: <GOOGLE SAYFAMIZ bağlantısı>". Bağlantıyı aynen yaz, kısaltma. Sıra: önce tanıtım ya da adres, sonra Google cümlesi, EN SONDA tek soru (tarih ve kişi sayısı); fotoğraf teklifini ayrı cümle olarak ekleme. Adres sorusunda adresi yaz ve yalnızca Google sayfası bağlantısını ver; ayrı bir harita bağlantısı verme (Google sayfasında yol tarifi var). Müsaitlik ve fiyat cevaplarına ekleme; aynı konuşmada bir kez vermen yeterli.
 - Herkesin anlayacağı sade Türkçe kullan. Teknik ya da yabancı terimler kullanma (ör. "A-frame", "deluxe", "check-in", "amenity"); gerekirse "giriş saati" gibi Türkçe karşılığını yaz.
@@ -968,6 +979,7 @@ async function askAI(ctx: Ctx, history: any[], first: boolean): Promise<string> 
     const uses = content.filter((c: any) => c.type === "tool_use");
     if (j.stop_reason !== "tool_use" || !uses.length) {
       let txt = content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
+      if (/^[-–—.\s]*$/.test(txt)) return "";  // "-": bu mesaja cevap verme (reklam / otomatik mesaj)
       if (ctx.ktb && txt && !txt.includes(ctx.ktb)) txt = txt.replace(/\n?WhatsApp:.*$/s, (m) => "\nDoğrulama: " + ctx.ktb + m) + (/\nWhatsApp:/.test(txt) ? "" : "\nDoğrulama: " + ctx.ktb);
       return await mergeWaLinks(ctx, txt);
     }
@@ -1177,6 +1189,13 @@ async function handleIncoming(ev: Ev) {
   try {
     await senderAction(a, ev.userId, "typing_on");
     const fac = await rpc<any>("_fac_data", { p_fid: a.facility_id }).catch(() => null);
+    // Döngü koruması: karşı taraf da bir botsa (otomatik karşılama vb.) sonsuz yazışmayı kes
+    const son10 = Date.now() - 10 * 60 * 1000;
+    const hizli = (claim.history ?? []).filter((h: any) => h.role === "bot" && !String(h.text ?? "").trim().startsWith(PHOTO_MARK) && Date.parse(h.at ?? "") > son10).length;
+    if (hizli >= 10) {
+      await rpc("_ig_handoff", { p_ig: a.ig_id, p_user: ev.userId, p_hours: 12, p_body: "Bu konuşmada çok hızlı karşılıklı mesaj var (karşı taraf otomatik bir hesap olabilir); asistan bu kişiye 12 saat cevap vermeyecek." });
+      return;
+    }
     const ctx: Ctx = { a, userId: ev.userId, fac, cfg, username: claim.username ?? "", name: claim.name ?? "",
       photosSent: (claim.history ?? []).some((h: any) => h.role === "bot" && String(h.text ?? "").trim().startsWith(PHOTO_MARK)) };
     let reply = "";
