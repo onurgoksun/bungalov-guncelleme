@@ -1,18 +1,18 @@
 {
- "build": 140,
- "version": "4.84",
+ "build": 141,
+ "version": "4.85",
  "notes": [
-  "Telefon: Ay sekmesinde güne dokununca doluluk aynı sayfada; Bungalovlar gün gün kayıyor. Kaynak artık Instagram olarak görünüyor. Misafirler ve Muhasebe ay ay kaydırılıyor, kalan ödemeler yanıp sönüyor, kişiler sıralanabiliyor. Asistan artık Haiko: Genel / Bekleyen / Konuşmalar sekmeleri. Ayarlar taşmıyor, tema değişince Ayarlar'da kalıyor."
+  "Giriş ekranında açılış animasyonu: haik● yazısı kaybolur, önce Haiko'nun gözleri, sonra kendisi belirir; dili dışarıda soluyor, göz kırpıyor, arada başını eğip kulağını dikleştiriyor."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_140_windows.pck",
-  "sha256": "d40e85e340f033b6eedeb9901735bd9b928ec4afd926ee1dba4791f971f89c0b",
-  "size": 4384416
+  "file": "paketler/bungalov_141_windows.pck",
+  "sha256": "65fd933a5a062b739b45c3a1593777bbd2ead91e56df413ddb21d273016c4b72",
+  "size": 4396608
  },
  "android": {
-  "file": "paketler/bungalov_140_android.pck",
-  "sha256": "d40e85e340f033b6eedeb9901735bd9b928ec4afd926ee1dba4791f971f89c0b",
-  "size": 4384416
+  "file": "paketler/bungalov_141_android.pck",
+  "sha256": "65fd933a5a062b739b45c3a1593777bbd2ead91e56df413ddb21d273016c4b72",
+  "size": 4396608
  }
 }
