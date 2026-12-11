@@ -1,18 +1,18 @@
 {
- "build": 141,
- "version": "4.85",
+ "build": 142,
+ "version": "4.86",
  "notes": [
-  "Giriş ekranında açılış animasyonu: haik● yazısı kaybolur, önce Haiko'nun gözleri, sonra kendisi belirir; dili dışarıda soluyor, göz kırpıyor, arada başını eğip kulağını dikleştiriyor."
+  "Takvim Bungalovlar sekmesiyle açılıyor; Misafirler'de sıralama düğmesi; iPhone'a yakın yazı tipi ayarı; tema/renk değişince aynı ekranda kalıyor."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_141_windows.pck",
-  "sha256": "65fd933a5a062b739b45c3a1593777bbd2ead91e56df413ddb21d273016c4b72",
-  "size": 4396608
+  "file": "paketler/bungalov_142_windows.pck",
+  "sha256": "459cafe05f3e32b6c017a9ba3587e9aa93ec800bcd18e9de52bca7c57e5170f9",
+  "size": 4400704
  },
  "android": {
-  "file": "paketler/bungalov_141_android.pck",
-  "sha256": "65fd933a5a062b739b45c3a1593777bbd2ead91e56df413ddb21d273016c4b72",
-  "size": 4396608
+  "file": "paketler/bungalov_142_android.pck",
+  "sha256": "459cafe05f3e32b6c017a9ba3587e9aa93ec800bcd18e9de52bca7c57e5170f9",
+  "size": 4400704
  }
 }
