@@ -1,19 +1,18 @@
 {
- "build": 127,
- "version": "4.71",
+ "build": 128,
+ "version": "4.72",
  "notes": [
-  "Yeni: Asistan sayfasında Haiko düğmesi. Haiko sizinle sohbet ederek sanal asistanınızı kurar: web sitenizi, Instagram hesabınızı ve uygulamadaki bilgileri inceler, eksikleri sorar.",
-  "Danışman artık Haiko: logomuzun renklerinde sevimli bir Shiba köpeği."
+  "Haiko'nun konuşma balonları ve maskotun arka planı artık beyaz (gece modunda da)."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_127_windows.pck",
-  "sha256": "ea58a127a14991bf22ce367ab5182a250122db7e28b6a34f3dc7083efe85b20e",
-  "size": 4326080
+  "file": "paketler/bungalov_128_windows.pck",
+  "sha256": "41b2a3ed2e73629ec7c1c2b25e2c6e834c6e4d92397d5ef4d48091507e6b5514",
+  "size": 4326016
  },
  "android": {
-  "file": "paketler/bungalov_127_android.pck",
-  "sha256": "ea58a127a14991bf22ce367ab5182a250122db7e28b6a34f3dc7083efe85b20e",
-  "size": 4326080
+  "file": "paketler/bungalov_128_android.pck",
+  "sha256": "41b2a3ed2e73629ec7c1c2b25e2c6e834c6e4d92397d5ef4d48091507e6b5514",
+  "size": 4326016
  }
 }
