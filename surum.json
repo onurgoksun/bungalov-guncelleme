@@ -1,18 +1,18 @@
 {
- "build": 135,
- "version": "4.79",
+ "build": 136,
+ "version": "4.80",
  "notes": [
-  "Takvim: tek gecelik konaklamalar artık geniş kapsül, isimler kesilmiyor; çizgiler ve bugünün turuncu ışığı daha belirgin."
+  "Takvim artık fareyle tutup çekilerek ve trackpad ile iki parmakla kaydırılabiliyor; iPhone tarih seçicisi gibi süzülüp en yakın güne oturuyor."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_135_windows.pck",
-  "sha256": "dad22a5d8e1060c3ebd7b8566fdaf015d4a20044662ffbc91a7d3b4d9e7feee9",
-  "size": 4346240
+  "file": "paketler/bungalov_136_windows.pck",
+  "sha256": "28cf2d11d04b3a3a609d921c6eae45f9fcfa3fe0f67fae317a4108f901fdb4b5",
+  "size": 4348496
  },
  "android": {
-  "file": "paketler/bungalov_135_android.pck",
-  "sha256": "dad22a5d8e1060c3ebd7b8566fdaf015d4a20044662ffbc91a7d3b4d9e7feee9",
-  "size": 4346240
+  "file": "paketler/bungalov_136_android.pck",
+  "sha256": "28cf2d11d04b3a3a609d921c6eae45f9fcfa3fe0f67fae317a4108f901fdb4b5",
+  "size": 4348496
  }
 }
