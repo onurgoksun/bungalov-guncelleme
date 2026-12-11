@@ -162,7 +162,7 @@ const IG_ACCOUNT_ID = env("IG_ACCOUNT_ID");
 const META_APP_ID = env("META_APP_ID", "1724798995730667");
 const CONNECT_URI = env("SUPABASE_URL") + "/functions/v1/instagram/baglan";
 const AI_URL = env("AI_URL", "https://api.anthropic.com/v1/messages");
-const PAGE = "https://onurgoksun.github.io/bungalov-guncelleme/rezervasyon/";
+const PAGE = "https://haikoapp.com/rezervasyon/";
 const WAIT_MS = Number(env("IG_WAIT_MS", "2000"));      // müşteri art arda yazıyorsa hepsini birlikte cevaplamak için
 const MAX_PER_DAY = 40;                                   // bir müşteriye günde en fazla bot cevabı
 // Yapay zekâ maliyeti (dolar / milyon token): abonelik bütçesi bu fiyatla hesaplanır
@@ -1370,7 +1370,7 @@ async function connectCallback(url: URL): Promise<Response> {
 // Sunucu Instagram'ın onay sayfasına yönlendirir; işletme sahibi "İzin ver" deyince Instagram /instagram/ig-baglan'a döner,
 // anahtardan tesis bulunur, kod 60 günlük erişim anahtarına çevrilir ve hesap o tesise bağlanır. Facebook sayfası gerekmez.
 // Supabase işlevleri HTML sayfası sunamıyor (düz yazı gösterir): sonuç sayfası GitHub Pages'te, buradan oraya yönlendirilir
-const RESULT_PAGE = env("BAGLANTI_SAYFASI", "https://onurgoksun.github.io/bungalov-guncelleme/baglanti.html");
+const RESULT_PAGE = env("BAGLANTI_SAYFASI", "https://haikoapp.com/baglanti.html");
 function infoPage(ok: boolean, title: string, msg: string, _status = 200): Response {
   const q = new URLSearchParams({ ok: ok ? "1" : "0", t: title, m: msg.replace(/<[^>]*>/g, "") });
   return Response.redirect(RESULT_PAGE + "?" + q.toString(), 302);
