@@ -203,6 +203,20 @@ async function cfgFor(a: Account): Promise<any> {
   c._lab = (a.slug || "") === SLUG;
   return c;
 }
+// Kanal kapalı mı? (ayarlarda "Nerede cevap versin")
+function kanalAcik(cfg: any, kanal: string): boolean {
+  const k = cfg?.kanallar;
+  return !(k && typeof k === "object" && k[kanal] === false);
+}
+// "Sadece ben müsait değilken": işletme sahibinin cevap verdiği saatlerde asistan susar (Türkiye saati)
+function mesaiIcinde(cfg: any): boolean {
+  if (cfg?.saat_modu !== "mesai_disi") return false;
+  const dk = (t: string, d: number) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t ?? "")); return m ? Number(m[1]) * 60 + Number(m[2]) : d; };
+  const bas = dk(cfg.mesai_bas, 540), bit = dk(cfg.mesai_bit, 1320);
+  const now = new Date(Date.now() + 3 * 3600 * 1000);
+  const n = now.getUTCHours() * 60 + now.getUTCMinutes();
+  return bas <= bit ? (n >= bas && n < bit) : (n >= bas || n < bit);
+}
 // Gönderilen her bot cevabı sayılır (aylık kota; paket yoksa Instagram hesabının 100 ücretsiz hakkı)
 function countReply(fid: string, ig: string) {
   bg(rpc("_ai_reply_add", { p_fid: fid, p_ig: ig }).catch((e) => log("cevap sayılamadı:", e?.message ?? e)));
@@ -867,7 +881,10 @@ function systemPrompt(ctx: Ctx, first: boolean) {
   const now = nowTR();
   const total = (f.bungalows ?? []).filter((b: any) => !b.archived).length;
   const kanalAd = ctx.a?.kanal === "messenger" ? "Facebook sayfası (Messenger)" : ctx.a?.kanal === "whatsapp" ? "WhatsApp" : "Instagram";
-  const fixed = `${name}'un ${kanalAd} mesajlarını işletme adına cevaplıyorsun. İşletmenin ağzından, "biz" diliyle (ör. "bungalovlarımız", "size yardımcı olalım") sıcak ve samimi yazarsın.${ctx.a?.kanal === "whatsapp" ? `
+  const fixed = `${name}'un ${kanalAd} mesajlarını işletme adına cevaplıyorsun. İşletmenin ağzından, "biz" diliyle (ör. "bungalovlarımız", "size yardımcı olalım") sıcak ve samimi yazarsın.${String(ctx.cfg?.karsilama ?? "").trim() ? `
+
+KARŞILAMA
+- Konuşmanın ilk cevabında işletme sahibinin istediği şu karşılamayı (anlamını koruyarak, müşterinin mesajına uydurarak) kullan: "${String(ctx.cfg.karsilama).trim().slice(0, 600).replace(/[`$]/g, "")}"` : ""}${ctx.a?.kanal === "whatsapp" ? `
 
 WHATSAPP SOHBETİ
 - Bu konuşma zaten WhatsApp'ta. Müşteriyi WhatsApp'a yönlendirme, wa.me bağlantısı ya da "WhatsApp'tan yazın" deme.
@@ -1168,7 +1185,7 @@ async function handleComment(ev: CEv) {
   if (!a) return;
   if (ev.userId === a.ig_id || (a.username && ev.username.toLowerCase() === a.username.toLowerCase())) return;  // kendi yorumumuz
   const cfg = await cfgFor(a);
-  if (!cfg?.on || !cfg?.yorum || !AI_KEY) return;
+  if (!cfg?.on || !cfg?.yorum || !AI_KEY || mesaiIcinde(cfg)) return;
   const st = await aiState(a.facility_id);
   if (!st?.ok || !st?.yorum) return;  // paket yok, yorum paketi değil ya da aylık bütçe doldu
   const fresh = await rpc<boolean>("_ig_comment_new", { p_id: ev.commentId, p_ig: a.ig_id, p_user: ev.userId, p_username: ev.username, p_media: ev.mediaId, p_text: ev.text, p_max: 150 });
@@ -1222,6 +1239,8 @@ async function handleIncoming(ev: Ev) {
   if (ev.text.startsWith("[müşteri hikâyesinde bizi etiketledi]")) return;  // etiketlere cevap verilmez
   const cfg = await cfgFor(a);
   if (!cfg?.on || !AI_KEY) return;  // asistan kapalı: mesaj sadece kaydedilir
+  if (!kanalAcik(cfg, a.kanal || "instagram")) return;  // bu kanalda asistan kapalı
+  if (mesaiIcinde(cfg)) return;  // işletme sahibinin cevap verdiği saatler
   const st = await aiState(a.facility_id);
   if (!st?.ok) {
     // Paket yok, süresi bitti ya da aylık bütçe doldu: mesaj kaydedilir, işletme sahibine günde bir kez haber verilir
@@ -1619,7 +1638,7 @@ async function handleWeb(req: Request, b: any): Promise<Response> {
   const cfg = await cfgFor(a);
   const fresh = async () => webMsgs(await rpc<any[]>("_web_msgs", { p_user: user, p_after: inc.id }));
   const stw = await aiState(a.facility_id);
-  if (!cfg?.on || !AI_KEY || !stw?.ok) {
+  if (!cfg?.on || !AI_KEY || !stw?.ok || !kanalAcik(cfg, "web")) {
     await rpc("_web_notify", { p_user: user, p_text: text });
     const th = await rpc<any>("_ig_thread", { p_ig: WEB_IG, p_user: user }).catch(() => null);
     if (!th?.handed) {
@@ -1762,6 +1781,29 @@ async function handler(req: Request): Promise<Response> {
     }
     await rpc("_ig_hist_put", { p_conv: "deneme-yorum:" + Date.now(), p_updated: new Date().toISOString(), p_msgs: out as any });
     return Response.json({ adet: out.length });
+  }
+  if (b.action === "dene_app") {
+    // Uygulamadaki "Asistanı dene": tek kullanımlık anahtarla tesis bulunur, hiçbir yere mesaj gönderilmeden cevap döner
+    try {
+      const take = await rpc<{ facility_id: string; slug: string } | null>("_ig_connect_take", { p_nonce: String(b.s ?? "") }).catch(() => null);
+      if (!take?.facility_id) return Response.json({ hata: "oturum" }, { status: 400 });
+      const a: Account = (await rpc<Account | null>("_ig_account_for", { p_fid: take.facility_id }).catch(() => null)) ??
+        { ig_id: WEB_IG, facility_id: take.facility_id, slug: take.slug, username: "", token: "", token_at: null, env_sig: "", mode: "ig" };
+      const izin = ["bilgi", "uslup", "ornekler", "karsilama", "fiyat", "whatsapp", "kanallar", "saat_modu", "mesai_bas", "mesai_bit", "durdur_saat", "yorum"];
+      const over: any = {};
+      for (const k of izin) if (b.cfg && k in b.cfg) over[k] = b.cfg[k];
+      const cfg = { ...(await cfgFor(a)), ...over };
+      const fac = await rpc<any>("_fac_data", { p_fid: take.facility_id }).catch(() => null);
+      const hist = (Array.isArray(b.gecmis) ? b.gecmis : []).slice(-20).map((h: any) => ({ role: h.r === "bot" ? "bot" : "musteri", text: String(h.t ?? "").slice(0, 2000) }));
+      hist.push({ role: "musteri", text: String(b.soru ?? "").slice(0, 2000) });
+      const ctx: Ctx = { a, userId: "deneme", fac, cfg, username: "", name: "", dry: true, trace: [] };
+      let cevap = await askAI(ctx, hist, hist.length === 1);
+      cevap = cevap.replace(/\n?WhatsApp:\s*(https:\/\/wa\.me\/\S+)\s*$/, "\n[WhatsApp düğmesi]");
+      if (ctx.sessiz) cevap = "(Bu mesajı otomatik bir hesaptan gelmiş sayıp cevap vermedi.)";
+      return Response.json({ cevap });
+    } catch (e) {
+      return Response.json({ hata: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
   }
   if (b.action === "dene" && (await rpc<boolean>("_cron_ok", { p_secret: String(b.secret ?? "") }).catch(() => false))) {
     // Deneme: Instagram'a hiçbir şey göndermeden ve bildirim üretmeden botun cevabını döndürür
