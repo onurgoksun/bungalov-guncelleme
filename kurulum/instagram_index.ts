@@ -449,7 +449,7 @@ function splitText(t: string, max: number): string[] {
 }
 
 // ---------------------------------------------------------------- araçlar: müsaitlik, doluluk, devret
-type Ctx = { a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean; waRanges?: WaRange[]; lastBot?: string; web?: boolean; waUrl?: string; model?: string; ktb?: string };
+type Ctx = { sessiz?: boolean; a: Account; userId: string; fac: any; cfg: any; username: string; name: string; dry?: boolean; trace?: any[]; photosSent?: boolean; waRanges?: WaRange[]; lastBot?: string; web?: boolean; waUrl?: string; model?: string; ktb?: string };
 type WaRange = { ci: string; co: string; guests: number; units: number; note?: string; rez?: boolean };
 
 function bookingLink(slug: string, ci: string, co: string, units: number, guests: number) {
@@ -881,7 +881,8 @@ KURALLAR
 - HAFTA SONU BELİRSİZSE: Müşteri yalnızca "hafta sonu" / "bu hafta sonu" deyip hangi geceleri istediğini söylemediyse varsayım yapma; tek soruyla netleştir: "Cuma mı Cumartesi giriş mi düşünüyorsunuz, kaç gece kalmak istersiniz?" Müşteri "Cumartesi giriş Pazar çıkış" gibi açıkça söylediyse doğrudan o geceye bak.
 - REZERVASYON İSTEĞİ: Müşteri "rezervasyon yapmak/başlatmak istiyorum", "yer ayırtalım" derse musaitlik aracını rezervasyon=true ile çağır; kapora alındığını ve kapora ile ödeme bilgilerini rezervasyon sorumlumuzun WhatsApp'tan ileteceğini kısaca söyle.
 - NE ZAMAN DÖNÜLÜR: Müşteri "şu an yazayım mı, aktif misiniz, ne zaman cevap verirsiniz" diye sorarsa "bilmiyorum" deme; "Şimdi yazabilirsiniz, rezervasyon sorumlumuz en kısa sürede dönüş yapar" de.
-- REKLAM VE OTOMATİK MESAJLAR: Ürün satan, link gönderen, başka bir işletmenin otomatik karşılama mesajı gibi konaklamayla ilgisi olmayan mesajlara en fazla BİR kez kısa ve kibar cevap ver; aynı kişiye ikinci kez cevap gerekiyorsa cevap metni olarak yalnızca "-" yaz (sistem bunu göndermez). İş birliği/tanıtım teklifleri için işletme sahibine ilettiğini söylemen yeterli.
+- BOTLARA CEVAP VERME: Karşıdaki hesap bir bot ya da otomatik mesaj sistemiyse HİÇ cevap verme; cevap metni olarak yalnızca "-" yaz (sistem bunu göndermez, o kişiyi susturur ve işletme sahibine haber verir). Bot işaretleri: hazır karşılama metni ("…'e hoş geldiniz, tüm ürünlerim burada"), katalog/sipariş/ürün linki, "bu otomatik bir mesajdır", "1'e basın" gibi menüler, bizim sorumuzla ilgisi olmayan kalıp cevaplar, sanki biz onlara müşteriymişiz gibi yazması ("siparişiniz", "yorumunuz için dönüş yaptık"). Konaklama soran, tarih/kişi yazan gerçek kişilere her zaman cevap ver; emin değilsen cevap ver.
+- REKLAM VE TEKLİFLER: Ürün satmaya çalışan gerçek bir kişiye en fazla BİR kez kısa ve kibar cevap ver; ikinci kez gerekirse yalnızca "-" yaz. İş birliği/tanıtım teklifleri için işletme sahibine ilettiğini söylemen yeterli.
 - KİŞİSEL ÜZÜCÜ DURUM: Müşteri hastalık, vefat, kaza gibi üzücü bir durumdan bahsederse önce kısa ve içten "Geçmiş olsun" de; satış, tarih ya da kapora konusu açma; işletme sahibine ilet (devret).
 - BELGE: Müşteri TÜRSAB belgesi, turizm/işletme belgesi, ruhsat, izin, lisans ya da "resmi misiniz, belgeniz var mı" diye sorarsa belge_gonder aracını kullan. Belgemizin adı: Kültür ve Turizm Bakanlığı "Turizm Amaçlı Kiralanan Konut İzin Belgesi"; 5 bungalovumuzun her birinin ayrı izin belgesi var. TÜRSAB sorulursa kısaca açıkla: "TÜRSAB belgesi seyahat acentelerinin aldığı bir belgedir; bungalov gibi turizm amaçlı kiralanan konutlar için gerekli olan belge Kültür ve Turizm Bakanlığı'nın verdiği izin belgesidir ve tüm bungalovlarımızda bu belge mevcut." Başka bir belgeye sahip olduğumuzu iddia etme. Müşteri vergi levhası, tapu, kimlik, imar, fatura, sözleşme, sigorta poliçesi gibi kamuya açık olmayan belgeleri isterse kibarca: "İşletmemizin kamuya açık olmayan belgelerini paylaşamıyoruz; Bakanlık izin belgemizi ve resmi doğrulama bağlantısını iletebiliriz." Devret aracını kullanma.
 - GOOGLE SAYFAMIZ: Genel bilgi isteyene yaptığın kısa tanıtımın sonunda ve adres, konum, yol tarifi, nasıl gelinir, yorumlar, puan, "güvenilir mi" gibi sorularda Google sayfamızın bağlantısını ver: "Adresimizi, yol tarifini, misafir yorumlarımızı ve iletişim bilgilerimizi Google sayfamızda görebilirsiniz: <GOOGLE SAYFAMIZ bağlantısı>". Bağlantıyı aynen yaz, kısaltma. Sıra: önce tanıtım ya da adres, sonra Google cümlesi, EN SONDA tek soru (tarih ve kişi sayısı); fotoğraf teklifini ayrı cümle olarak ekleme. Adres sorusunda adresi yaz ve yalnızca Google sayfası bağlantısını ver; ayrı bir harita bağlantısı verme (Google sayfasında yol tarifi var). Müsaitlik ve fiyat cevaplarına ekleme; aynı konuşmada bir kez vermen yeterli.
@@ -979,7 +980,8 @@ async function askAI(ctx: Ctx, history: any[], first: boolean): Promise<string> 
     const uses = content.filter((c: any) => c.type === "tool_use");
     if (j.stop_reason !== "tool_use" || !uses.length) {
       let txt = content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
-      if (/^[-–—.\s]*$/.test(txt)) return "";  // "-": bu mesaja cevap verme (reklam / otomatik mesaj)
+      if (/^[-–—.\s]*$/.test(txt)) { ctx.sessiz = true; return ""; }  // "-": karşıdaki bot / otomatik hesap
+
       if (ctx.ktb && txt && !txt.includes(ctx.ktb)) txt = txt.replace(/\n?WhatsApp:.*$/s, (m) => "\nDoğrulama: " + ctx.ktb + m) + (/\nWhatsApp:/.test(txt) ? "" : "\nDoğrulama: " + ctx.ktb);
       return await mergeWaLinks(ctx, txt);
     }
@@ -1189,6 +1191,11 @@ async function handleIncoming(ev: Ev) {
   try {
     await senderAction(a, ev.userId, "typing_on");
     const fac = await rpc<any>("_fac_data", { p_fid: a.facility_id }).catch(() => null);
+    // Açıkça otomatik yanıt olan mesajlar (yapay zekâya hiç sorulmaz, maliyet yok)
+    if (/\b(bu (bir )?otomatik (bir )?(mesaj|yan[ıi]t|cevap)|otomatik yan[ıi]t(t[ıi]r)?|auto[- ]?reply|automated (message|response)|this is an automatic)/i.test(ev.text)) {
+      await rpc("_ig_handoff", { p_ig: a.ig_id, p_user: ev.userId, p_hours: 24 * 7, p_body: "Bu hesaptan otomatik yanıt geldi; asistan ona 7 gün cevap vermeyecek." }).catch(() => {});
+      return;
+    }
     // Döngü koruması: karşı taraf da bir botsa (otomatik karşılama vb.) sonsuz yazışmayı kes
     const son10 = Date.now() - 10 * 60 * 1000;
     const hizli = (claim.history ?? []).filter((h: any) => h.role === "bot" && !String(h.text ?? "").trim().startsWith(PHOTO_MARK) && Date.parse(h.at ?? "") > son10).length;
@@ -1205,6 +1212,10 @@ async function handleIncoming(ev: Ev) {
       log("yapay zekâ hatası:", e instanceof Error ? e.message : e);
       reply = `Mesajınızı aldık, teşekkürler. Size hemen yardımcı olabilmemiz için WhatsApp'tan da yazabilirsiniz: ${waShow(cfg)}`;
       await rpc("_ig_handoff", { p_ig: a.ig_id, p_user: ev.userId, p_hours: 6, p_body: "Asistan cevap üretemedi; müşteri cevap bekliyor." });
+    }
+    if (ctx.sessiz) {
+      await rpc("_ig_handoff", { p_ig: a.ig_id, p_user: ev.userId, p_hours: 24 * 7, p_body: "Bu hesap otomatik mesaj gönderen bir bot gibi görünüyor; asistan ona 7 gün cevap vermeyecek. Gerçek bir müşteriyse Asistan sekmesinden konuşmayı açıp yeniden cevap vermesini sağlayabilirsiniz." }).catch(() => {});
+      return;
     }
     // Cevap yazılırken müşteri yeni mesaj attıysa bu cevabı gönderme; yeni mesajı işleyen çağrı hepsine birlikte cevap verir
     const newer = await rpc<any>("_ig_claim", { p_ig: a.ig_id, p_user: ev.userId, p_after: inc.id, p_max: 1_000_000 });
