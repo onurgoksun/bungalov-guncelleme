@@ -1,18 +1,18 @@
 {
- "build": 144,
- "version": "4.88",
+ "build": 145,
+ "version": "4.89",
  "notes": [
-  "Haiko artık ChatGPT ile çizilmiş görsellerle: açılışta önce gözleri, sonra kendisi beliriyor; göz kırpıyor, soluyor, arada başını eğiyor. Menüdeki Haiko simgesi de yenilendi."
+  "Haiko başını eğerken eski kulakları artık görünmüyor; açılış animasyonu daha hızlı (~2 sn); telefonda giriş kartı tam opak."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_144_windows.pck",
-  "sha256": "9d224a457843e87f3c8610452684273de2ddcb1a4fb3c0fbaccf4b477ab7f5e8",
-  "size": 6856816
+  "file": "paketler/bungalov_145_windows.pck",
+  "sha256": "8060ab78846bd4240d3c44db1e60cb34d2bcfcdafdeb8cb70ec4e136c7949bb5",
+  "size": 6856912
  },
  "android": {
-  "file": "paketler/bungalov_144_android.pck",
-  "sha256": "9d224a457843e87f3c8610452684273de2ddcb1a4fb3c0fbaccf4b477ab7f5e8",
-  "size": 6856816
+  "file": "paketler/bungalov_145_android.pck",
+  "sha256": "8060ab78846bd4240d3c44db1e60cb34d2bcfcdafdeb8cb70ec4e136c7949bb5",
+  "size": 6856912
  }
 }
