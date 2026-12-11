@@ -1,18 +1,18 @@
 {
- "build": 145,
- "version": "4.89",
+ "build": 146,
+ "version": "4.90",
  "notes": [
-  "Haiko başını eğerken eski kulakları artık görünmüyor; açılış animasyonu daha hızlı (~2 sn); telefonda giriş kartı tam opak."
+  "Güncellemeler artık kendiliğinden iniyor: yeni sürüm arka planda indirilir, uygulama kapatılıp açılınca açılır."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_145_windows.pck",
-  "sha256": "8060ab78846bd4240d3c44db1e60cb34d2bcfcdafdeb8cb70ec4e136c7949bb5",
-  "size": 6856912
+  "file": "paketler/bungalov_146_windows.pck",
+  "sha256": "944aaa50a2cbe2f2176726a30e679281a45238753f45a198a2dd1e8c85b8248f",
+  "size": 6857776
  },
  "android": {
-  "file": "paketler/bungalov_145_android.pck",
-  "sha256": "8060ab78846bd4240d3c44db1e60cb34d2bcfcdafdeb8cb70ec4e136c7949bb5",
-  "size": 6856912
+  "file": "paketler/bungalov_146_android.pck",
+  "sha256": "944aaa50a2cbe2f2176726a30e679281a45238753f45a198a2dd1e8c85b8248f",
+  "size": 6857776
  }
 }
