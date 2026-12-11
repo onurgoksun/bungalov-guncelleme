@@ -1,19 +1,18 @@
 {
- "build": 131,
- "version": "4.75",
+ "build": 132,
+ "version": "4.76",
  "notes": [
-  "Yeni cam görünüm: saydam cam kartlar, parlak kenarlar, buzlu cam menüler.",
-  "Apple tarzı tek renk simgeler; bungalovlar için ev, doluluk için yatak simgesi. Tam siyahlar yumuşak griye çevrildi."
+  "Takvimdeki gün ve bungalov çizgileri daha belirgin."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_131_windows.pck",
-  "sha256": "6053cf80051f8de20701874d82cb074bf048159d97648eb0875838b63301ad06",
-  "size": 4344960
+  "file": "paketler/bungalov_132_windows.pck",
+  "sha256": "3d43dce059bb5e3c40d4a3348dbbc34fc048b87723214aaf1eca9d3da7c30456",
+  "size": 4344736
  },
  "android": {
-  "file": "paketler/bungalov_131_android.pck",
-  "sha256": "6053cf80051f8de20701874d82cb074bf048159d97648eb0875838b63301ad06",
-  "size": 4344960
+  "file": "paketler/bungalov_132_android.pck",
+  "sha256": "3d43dce059bb5e3c40d4a3348dbbc34fc048b87723214aaf1eca9d3da7c30456",
+  "size": 4344736
  }
 }
