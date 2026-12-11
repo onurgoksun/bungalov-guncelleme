@@ -148,6 +148,7 @@ const env = (k: string, d = "") => Deno.env.get(k) ?? d;
 const SB = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 const APP_SECRET = env("IG_APP_SECRET");
 const VERIFY_TOKEN = env("IG_VERIFY_TOKEN");
+const VERIFY_TOKEN_2 = env("IG_VERIFY_TOKEN_2");  // Haiko uygulamasının webhook doğrulama kelimesi
 const ENV_TOKEN = env("IG_ACCESS_TOKEN");
 const SLUG = env("IG_SLUG", "labella").toLowerCase();
 const AI_KEY = env("ANTHROPIC_API_KEY");
@@ -1555,7 +1556,7 @@ async function handler(req: Request): Promise<Response> {
   if (req.method === "GET" && url.pathname.endsWith("/ig-baglan")) return await connectFinish(url);
   if (req.method === "GET") {
     // Meta webhook doğrulaması
-    if (url.searchParams.get("hub.mode") === "subscribe" && VERIFY_TOKEN && url.searchParams.get("hub.verify_token") === VERIFY_TOKEN) {
+    if (url.searchParams.get("hub.mode") === "subscribe" && [VERIFY_TOKEN, VERIFY_TOKEN_2].some((v) => v && url.searchParams.get("hub.verify_token") === v)) {
       return new Response(url.searchParams.get("hub.challenge") ?? "", { status: 200 });
     }
     return new Response("Forbidden", { status: 403 });
