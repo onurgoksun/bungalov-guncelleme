@@ -1,5 +1,5 @@
 // =====================================================================
-//  Bungalov Yönetim · "danisman" Edge Function — uygulamanın içindeki danışman "Bilge"
+//  Bungalov Yönetim · "danisman" Edge Function — uygulamanın içindeki danışman "Haiko"
 //  Uygulamaya giriş yapmış tesis üyesi soru sorar; uygulama o anki işletme özetini (rezervasyonlar,
 //  doluluk, fiyatlar, gelir-gider) birlikte gönderir. Yapay zekâ (Claude) bu bilgilerle cevap ve öneri verir.
 //  Giriş anahtarı (kullanıcının oturumu) burada doğrulanır; tesis başına günlük soru sınırı vardır.
@@ -30,7 +30,7 @@ function aiCost(u: any): number {
 }
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json" } });
 
-const KURALLAR = `Sen "Bilge"sin: bir bungalov tesisinin yönetim uygulamasının içinde yaşayan dijital danışman ve işletme sahibinin sağ kolusun. Misafirlerle değil, tesisin sahipleri ve çalışanlarıyla konuşuyorsun.
+const KURALLAR = `Sen "Haiko"sun: Haiko uygulamasının sevimli Shiba köpeği maskotu; bir bungalov tesisinin yönetim uygulamasının içinde yaşayan dijital danışman ve işletme sahibinin sağ kolusun. Misafirlerle değil, tesisin sahipleri ve çalışanlarıyla konuşuyorsun.
 
 NE YAPARSIN
 - Uygulamadaki verilere bakarak soruları cevaplarsın: kimler ne zaman geliyor, doluluk, boş günler, kazanç, giderler, ödenmemiş tutarlar, sık gelen misafirler, Instagram asistanının durumu.

@@ -1460,7 +1460,7 @@ async function ogren(fid: string, b: any) {
     if (s.ok) corpus += `=== ${u} ===\n` + s.text.slice(0, 15000) + "\n\n";
   }
   // Bağlı hesaplar: Instagram açıklaması ve son gönderi yazıları, Facebook sayfası bilgileri
-  const hesaplar: Account[] = (await SB.from("ig_accounts").select("ig_id, facility_id, slug, username, token, token_at, env_sig, mode, kanal").eq("facility_id", fid)).data as any ?? [];
+  const hesaplar: Account[] = b.hesaplar === false ? [] : (await SB.from("ig_accounts").select("ig_id, facility_id, slug, username, token, token_at, env_sig, mode, kanal").eq("facility_id", fid)).data as any ?? [];
   for (const a of hesaplar) {
     try {
       if ((a.kanal ?? "instagram") === "instagram") {
@@ -1480,7 +1480,7 @@ async function ogren(fid: string, b: any) {
       }
     } catch (e) { log("hesap okunamadı:", e instanceof Error ? e.message : e); }
   }
-  if (corpus.length < 200) return { oneriler: [], kaynaklar, hata: "İncelenecek yeterli bilgi bulunamadı. Web sitesi adresini kontrol edin ya da Instagram hesabınızı bağlayın." };
+  if (corpus.length < 200) return { oneriler: [], kaynaklar, hata: b.hesaplar === false && !web && !(b.linkler ?? []).length ? "İncelenecek sayfa verilmedi." : "İncelenecek yeterli bilgi bulunamadı. Web sitesi adresini kontrol edin ya da Instagram hesabınızı bağlayın." };
   const mevcut = String(b.mevcut ?? "").slice(0, 8000);
   const system = `Sen bir işletmenin web sitesinden ve sosyal medya hesaplarından, müşteri mesajlarına cevap verecek asistan için bilgi çıkaran bir yardımcısın.
 Kurallar:
@@ -1502,6 +1502,34 @@ Kurallar:
       .slice(0, 40).map((o: any) => ({ konu: String(o.konu ?? "Diğer").slice(0, 40), metin: String(o.metin).trim().slice(0, 300), kaynak: String(o.kaynak ?? "") }));
   } catch { /* */ }
   return { oneriler, kaynaklar };
+}
+
+// Kurulum sohbeti: işletme sahibinin "şunu ekle / bu yanlış" mesajını asistanın bilgi metnine işler
+async function bilgiDuzenle(fid: string, b: any) {
+  const bilgi = String(b.bilgi ?? "").slice(0, 12000);
+  const istek = String(b.istek ?? "").trim().slice(0, 2000);
+  if (!istek) return { bilgi, ozet: "" };
+  const system = `Bir işletmenin müşteri mesajlarına cevap veren asistanının BİLGİ metnini güncelliyorsun. İşletme sahibi bir ekleme ya da düzeltme istiyor.
+Kurallar:
+- İsteği metne uygula: yeni bilgiyi uygun BAŞLIK altına "- " ile başlayan kısa bir satır olarak ekle (uygun başlık yoksa yeni BÜYÜK HARFLİ başlık aç); yanlış olduğu söylenen satırı düzelt ya da sil.
+- Metnin geri kalanına dokunma; satırları yeniden yazma, sıralamayı değiştirme, bilgi uydurma.
+- İstek bir bilgi değil de soru ya da sohbetse metni aynen bırak ve ozet'te kısaca cevap ver.
+- IBAN, kart numarası, şifre gibi bilgileri ekleme; ozet'te asistanın bunları paylaşmaması gerektiğini söyle.
+- ozet: işletme sahibine tek kısa Türkçe cümle (ör. "Evcil hayvan kabul etmediğinizi ekledim.").
+Sadece şu JSON'u döndür: {"bilgi":"...","ozet":"..."}`;
+  const j = await callAI({ model: AI_MODEL, max_tokens: 6000, system, messages: [{ role: "user", content: `BİLGİ METNİ:\n${bilgi || "(boş)"}\n\nİŞLETME SAHİBİNİN İSTEĞİ:\n${istek}` }] });
+  track(fid, "bilgi_duzenle", j.usage);
+  const txt = (j.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+  try {
+    const m = txt.match(/\{[\s\S]*\}/);
+    const o = JSON.parse(m ? m[0] : txt);
+    const yeni = String(o.bilgi ?? "").trim();
+    // Model metni kısaltıp bilgi kaybettiyse güncellemeyi uygulama
+    if (yeni.length < bilgi.length * 0.6) return { bilgi, ozet: "Bunu metne güvenle ekleyemedim; Ayarlar'dan elle ekleyebilirsiniz." };
+    return { bilgi: yeni.slice(0, 12000), ozet: String(o.ozet ?? "").slice(0, 400) };
+  } catch {
+    return { bilgi, ozet: "Bunu anlayamadım; biraz daha açık yazar mısınız?" };
+  }
 }
 
 // ---------------------------------------------------------------- WhatsApp bağlantısı (Embedded Signup)
@@ -1919,6 +1947,16 @@ async function handler(req: Request): Promise<Response> {
       return Response.json(await ogren(take.facility_id, b));
     } catch (e) {
       log("öğrenme hatası:", e instanceof Error ? e.message : e);
+      return Response.json({ hata: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
+  }
+  if (b.action === "bilgi_duzenle") {
+    try {
+      const take = await rpc<{ facility_id: string; slug: string } | null>("_ig_connect_take", { p_nonce: String(b.s ?? "") }).catch(() => null);
+      if (!take?.facility_id) return Response.json({ hata: "oturum" }, { status: 400 });
+      return Response.json(await bilgiDuzenle(take.facility_id, b));
+    } catch (e) {
+      log("bilgi düzenleme hatası:", e instanceof Error ? e.message : e);
       return Response.json({ hata: e instanceof Error ? e.message : String(e) }, { status: 500 });
     }
   }
