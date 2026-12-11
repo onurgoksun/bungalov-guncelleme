@@ -1,18 +1,18 @@
 {
- "build": 147,
- "version": "4.91",
+ "build": 148,
+ "version": "4.92",
  "notes": [
-  "Düzeltme: Misafirler'de sıralama düğmesine basınca uygulama kapanıyordu; sıralama artık alttan açılan pencerede."
+  "Hareket kaydında uygulamayı açan cihazın sürümü de yazıyor."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_147_windows.pck",
-  "sha256": "a669489804634b81eace866cd16511a52e62ae389fc31c48b0fa3caadc37c305",
+  "file": "paketler/bungalov_148_windows.pck",
+  "sha256": "83fd0ce7ac3167b3e75386df40f788b3593997dd8693d485ab7177011d0eeef9",
   "size": 6857312
  },
  "android": {
-  "file": "paketler/bungalov_147_android.pck",
-  "sha256": "a669489804634b81eace866cd16511a52e62ae389fc31c48b0fa3caadc37c305",
+  "file": "paketler/bungalov_148_android.pck",
+  "sha256": "83fd0ce7ac3167b3e75386df40f788b3593997dd8693d485ab7177011d0eeef9",
   "size": 6857312
  }
 }
