@@ -261,7 +261,7 @@ body.embed .hero { display: none; }
           ft.textContent = f.ad + (f.adres ? " · " + f.adres : "");
           if (f.web) { var a = document.createElement("a"); a.href = /^https?:/.test(f.web) ? f.web : "https://" + f.web; a.textContent = f.web.replace(/^https?:\/\//, ""); a.rel = "noopener"; ft.appendChild(document.createTextNode(" · ")); ft.appendChild(a); }
         }
-        var kv = document.querySelector(".kvkk a"); if (kv) { kv.href = "https://onurgoksun.github.io/bungalov-guncelleme/gizlilik.html"; kv.textContent = "Gizlilik ve KVKK"; }
+        var kv = document.querySelector(".kvkk a"); if (kv) { kv.href = "/gizlilik.html"; kv.textContent = "Gizlilik ve KVKK"; }
         var sub = document.getElementById("phSub"); if (sub && S.total) sub.textContent = (YER ? YER + " · " : "") + S.total + " bungalov";
       }).catch(function () {});
   }
