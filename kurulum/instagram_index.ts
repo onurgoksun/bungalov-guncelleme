@@ -1386,6 +1386,124 @@ async function handleIncoming(ev: Ev) {
 // Meta "Unified login" bağlantısı: işletme yetkilisi Meta'nın giriş adresini açıp onaylar, Meta buraya
 // bir kod ile döner; sunucu kodu süresiz anahtarla değiştirip veritabanına kaydeder (anahtarı kimse kopyalamaz).
 // Yalnızca veritabanında izin verilmiş Instagram hesabı (ig_allowed) bağlanabilir.
+// ---------------------------------------------------------------- web sitesi ve hesaplardan öğrenme
+// İşletmenin web sitesini (ve birkaç iç sayfasını), bağlı Instagram ve Facebook hesabının açıklamalarını okur;
+// yapay zekâ bunlardan kısa, doğrulanabilir bilgi önerileri çıkarır. İşletme sahibi uygulamada seçip ekler.
+function htmlText(html: string): { text: string; links: string[]; title: string } {
+  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim();
+  const metas = [...html.matchAll(/<meta[^>]+(?:name|property)=["'](?:description|og:description)["'][^>]*content=["']([^"']+)["']/gi)].map((m) => m[1]);
+  const ld = [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1].slice(0, 3000));
+  const links = [...html.matchAll(/<a[^>]+href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map((m) => m[1] + " " + m[2].replace(/<[^>]+>/g, " "));
+  let t = html.replace(/<(script|style|noscript|svg|iframe)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<br\s*\/?>|<\/(p|div|li|h[1-6]|tr|section|article)>/gi, "\n").replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+  if (metas.length) t = metas.join(" | ") + "\n" + t;
+  if (ld.length) t += "\n[yapısal veri] " + ld.join(" ").replace(/\s+/g, " ");
+  return { text: t, links, title };
+}
+async function fetchPage(url: string): Promise<string> {
+  const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; HaikoBot/1.0; +https://haikoapp.com)", "Accept-Language": "tr,en;q=0.8" },
+    redirect: "follow", signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const ct = r.headers.get("content-type") ?? "";
+  if (!/html|text/.test(ct)) throw new Error("sayfa değil");
+  return (await r.text()).slice(0, 600000);
+}
+async function readSite(raw: string): Promise<{ ok: boolean; text: string; pages: number; hata?: string }> {
+  let start = raw.trim();
+  if (!/^https?:\/\//i.test(start)) start = "https://" + start;
+  let base: URL;
+  try { base = new URL(start); } catch { return { ok: false, text: "", pages: 0, hata: "adres geçersiz" }; }
+  if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.)/.test(base.hostname)) return { ok: false, text: "", pages: 0, hata: "adres geçersiz" };
+  try {
+    const first = htmlText(await fetchPage(base.toString()));
+    const want = /hakk|about|iletisim|ileti|contact|oda|room|bungalov|villa|suit|sss|faq|soru|hizmet|olanak|tesis|kural|fiyat|price|menu|menü|galeri|konum|location|kahvalt/i;
+    const seen = new Set([base.toString()]);
+    const cand: string[] = [];
+    for (const l of first.links) {
+      const [href, ...label] = l.split(" ");
+      try {
+        const u = new URL(href, base);
+        u.hash = "";
+        if (u.hostname.replace(/^www\./, "") !== base.hostname.replace(/^www\./, "")) continue;
+        if (/\.(jpg|jpeg|png|gif|webp|pdf|zip|mp4)$/i.test(u.pathname)) continue;
+        if (!want.test(u.pathname + " " + label.join(" "))) continue;
+        const k = u.toString();
+        if (!seen.has(k)) { seen.add(k); cand.push(k); }
+      } catch { /* */ }
+    }
+    let text = `[${first.title}] ${base}\n${first.text.slice(0, 12000)}`;
+    let pages = 1;
+    const rest = await Promise.all(cand.slice(0, 6).map(async (u) => { try { return { u, t: htmlText(await fetchPage(u)) }; } catch { return null; } }));
+    for (const x of rest) if (x && x.t.text.length > 80) { text += `\n\n[${x.t.title}] ${x.u}\n${x.t.text.slice(0, 7000)}`; pages++; }
+    return { ok: true, text: text.slice(0, 45000), pages };
+  } catch (e) {
+    return { ok: false, text: "", pages: 0, hata: e instanceof Error ? e.message : String(e) };
+  }
+}
+async function ogren(fid: string, b: any) {
+  const kaynaklar: { ad: string; ok: boolean; not: string }[] = [];
+  let corpus = "";
+  const web = String(b.web ?? "").trim();
+  if (web) {
+    const s = await readSite(web);
+    kaynaklar.push({ ad: "Web sitesi", ok: s.ok, not: s.ok ? `${s.pages} sayfa okundu` : "okunamadı (" + (s.hata ?? "") + ")" });
+    if (s.ok) corpus += "=== WEB SİTESİ ===\n" + s.text + "\n\n";
+  }
+  for (const extra of (Array.isArray(b.linkler) ? b.linkler : []).slice(0, 3)) {
+    const u = String(extra ?? "").trim();
+    if (!u) continue;
+    const s = await readSite(u);
+    kaynaklar.push({ ad: u.replace(/^https?:\/\//, "").slice(0, 40), ok: s.ok && s.text.length > 200, not: s.ok ? `${s.pages} sayfa` : "okunamadı" });
+    if (s.ok) corpus += `=== ${u} ===\n` + s.text.slice(0, 15000) + "\n\n";
+  }
+  // Bağlı hesaplar: Instagram açıklaması ve son gönderi yazıları, Facebook sayfası bilgileri
+  const hesaplar: Account[] = (await SB.from("ig_accounts").select("ig_id, facility_id, slug, username, token, token_at, env_sig, mode, kanal").eq("facility_id", fid)).data as any ?? [];
+  for (const a of hesaplar) {
+    try {
+      if ((a.kanal ?? "instagram") === "instagram") {
+        const p = a.mode === "fb" ? `/${a.ig_id}?fields=biography,name,username,website` : "/me?fields=biography,name,username,website";
+        const me = await graph(p, a.token, {}, a.mode).catch(() => ({}));
+        const mp = a.mode === "fb" ? `/${a.ig_id}/media?fields=caption,timestamp&limit=40` : "/me/media?fields=caption,timestamp&limit=40";
+        const md = await graph(mp, a.token, {}, a.mode).catch(() => ({ data: [] }));
+        const caps = (md.data ?? []).map((x: any) => String(x.caption ?? "").trim()).filter((x: string) => x.length > 15);
+        corpus += `=== INSTAGRAM @${me.username ?? a.username} ===\nAçıklama: ${me.biography ?? ""}\nWeb: ${me.website ?? ""}\nGönderi yazıları:\n- ${caps.join("\n- ").slice(0, 15000)}\n\n`;
+        kaynaklar.push({ ad: "Instagram @" + (me.username ?? a.username), ok: true, not: `${caps.length} gönderi okundu` });
+      } else if (a.kanal === "messenger") {
+        const pg = await graph(`/${a.ig_id}?fields=name,about,description,phone,emails,website,single_line_address,hours`, a.token, {}, "fb").catch(() => null);
+        if (pg) {
+          corpus += `=== FACEBOOK SAYFASI ===\n${JSON.stringify(pg).slice(0, 6000)}\n\n`;
+          kaynaklar.push({ ad: "Facebook sayfası", ok: true, not: "sayfa bilgileri okundu" });
+        }
+      }
+    } catch (e) { log("hesap okunamadı:", e instanceof Error ? e.message : e); }
+  }
+  if (corpus.length < 200) return { oneriler: [], kaynaklar, hata: "İncelenecek yeterli bilgi bulunamadı. Web sitesi adresini kontrol edin ya da Instagram hesabınızı bağlayın." };
+  const mevcut = String(b.mevcut ?? "").slice(0, 8000);
+  const system = `Sen bir işletmenin web sitesinden ve sosyal medya hesaplarından, müşteri mesajlarına cevap verecek asistan için bilgi çıkaran bir yardımcısın.
+Kurallar:
+- Yalnızca metinde AÇIKÇA yazan bilgileri çıkar; tahmin etme, genelleme yapma, uydurma.
+- Her öneri tek, kısa, müşteriye söylenebilecek bir bilgi cümlesi olsun (Türkçe). Örn. "Giriş saati 14:00, çıkış saati 12:00." / "Her bungalovda özel jakuzi var."
+- Konular: Genel, Odalar ve kapasite, Olanaklar, Yeme-içme, Kurallar, Saatler, Konum ve ulaşım, İletişim, Fiyat ve ödeme, Kampanya, Diğer.
+- Fiyatlar ve kampanyalar eskimiş olabilir: bunları "Fiyat ve ödeme"/"Kampanya" konusuna koy.
+- Aynı bilgiyi tekrarlama. Asistanın zaten bildiği (aşağıda verilen) bilgileri önerme.
+- Menü/navigasyon yazıları, çerez uyarıları, telif yazıları gibi işe yaramaz metni atla.
+- En fazla 40 öneri. Sadece şu JSON'u döndür, başka bir şey yazma: {"oneriler":[{"konu":"...","metin":"...","kaynak":"web|instagram|facebook|diger"}]}`;
+  const user = `ASİSTANIN ZATEN BİLDİKLERİ:\n${mevcut || "(boş)"}\n\nİNCELENECEK METİNLER:\n${corpus.slice(0, 70000)}`;
+  const j = await callAI({ model: AI_MODEL, max_tokens: 4000, system, messages: [{ role: "user", content: user }] });
+  track(fid, "ogren", j.usage);
+  const txt = (j.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+  let oneriler: any[] = [];
+  try {
+    const m = txt.match(/\{[\s\S]*\}/);
+    oneriler = (JSON.parse(m ? m[0] : txt).oneriler ?? []).filter((o: any) => o && String(o.metin ?? "").trim().length > 3)
+      .slice(0, 40).map((o: any) => ({ konu: String(o.konu ?? "Diğer").slice(0, 40), metin: String(o.metin).trim().slice(0, 300), kaynak: String(o.kaynak ?? "") }));
+  } catch { /* */ }
+  return { oneriler, kaynaklar };
+}
+
 // ---------------------------------------------------------------- WhatsApp bağlantısı (Embedded Signup)
 // haikoapp.com/wa-baglan.html Meta'nın "WhatsApp'ı bağla" penceresini açar (mevcut WhatsApp Business uygulaması
 // numarası korunur). Pencere kapanınca sayfa kodu, WABA ve telefon numarası kimliğini buraya POST eder.
@@ -1793,6 +1911,16 @@ async function handler(req: Request): Promise<Response> {
     }
     await rpc("_ig_hist_put", { p_conv: "deneme-yorum:" + Date.now(), p_updated: new Date().toISOString(), p_msgs: out as any });
     return Response.json({ adet: out.length });
+  }
+  if (b.action === "ogren") {
+    try {
+      const take = await rpc<{ facility_id: string; slug: string } | null>("_ig_connect_take", { p_nonce: String(b.s ?? "") }).catch(() => null);
+      if (!take?.facility_id) return Response.json({ hata: "oturum" }, { status: 400 });
+      return Response.json(await ogren(take.facility_id, b));
+    } catch (e) {
+      log("öğrenme hatası:", e instanceof Error ? e.message : e);
+      return Response.json({ hata: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    }
   }
   if (b.action === "dene_app") {
     // Uygulamadaki "Asistanı dene": tek kullanımlık anahtarla tesis bulunur, hiçbir yere mesaj gönderilmeden cevap döner
