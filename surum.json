@@ -1,18 +1,19 @@
 {
- "build": 126,
- "version": "4.70",
+ "build": 127,
+ "version": "4.71",
  "notes": [
-  "Asistan: web sitesi ve hesaplardan öğrenme|Asistanı 5 adımda kurun rehberi"
+  "Yeni: Asistan sayfasında Haiko düğmesi. Haiko sizinle sohbet ederek sanal asistanınızı kurar: web sitenizi, Instagram hesabınızı ve uygulamadaki bilgileri inceler, eksikleri sorar.",
+  "Danışman artık Haiko: logomuzun renklerinde sevimli bir Shiba köpeği."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_126_windows.pck",
-  "sha256": "aff89a80e4421fc361be0363857ecb454ea857a9169c586ef1df6a2100ce0931",
-  "size": 4296896
+  "file": "paketler/bungalov_127_windows.pck",
+  "sha256": "ea58a127a14991bf22ce367ab5182a250122db7e28b6a34f3dc7083efe85b20e",
+  "size": 4326080
  },
  "android": {
-  "file": "paketler/bungalov_126_android.pck",
-  "sha256": "aff89a80e4421fc361be0363857ecb454ea857a9169c586ef1df6a2100ce0931",
-  "size": 4296896
+  "file": "paketler/bungalov_127_android.pck",
+  "sha256": "ea58a127a14991bf22ce367ab5182a250122db7e28b6a34f3dc7083efe85b20e",
+  "size": 4326080
  }
 }
