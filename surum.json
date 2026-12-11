@@ -1,18 +1,18 @@
 {
- "build": 133,
- "version": "4.77",
+ "build": 134,
+ "version": "4.78",
  "notes": [
-  "Destek modu şeridi ekranın altına taşındı ve arkadaki düğmelere tıklamayı engellemiyor."
+  "Takvimde bugünün sütununa, turuncu gün kartından aşağı doğru sönen yumuşak turuncu ışık eklendi."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_133_windows.pck",
-  "sha256": "2d424de70ba891f46eab8d0c56bfc78f2cd3039ef5ae4d64105ba3a9e88e7aee",
-  "size": 4344656
+  "file": "paketler/bungalov_134_windows.pck",
+  "sha256": "489e47c6c62f58eb6d338ea0a385fe548767d0ae9ef7b179f15dcd7d18de0eaf",
+  "size": 4345216
  },
  "android": {
-  "file": "paketler/bungalov_133_android.pck",
-  "sha256": "2d424de70ba891f46eab8d0c56bfc78f2cd3039ef5ae4d64105ba3a9e88e7aee",
-  "size": 4344656
+  "file": "paketler/bungalov_134_android.pck",
+  "sha256": "489e47c6c62f58eb6d338ea0a385fe548767d0ae9ef7b179f15dcd7d18de0eaf",
+  "size": 4345216
  }
 }
