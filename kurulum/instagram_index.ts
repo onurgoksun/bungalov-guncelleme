@@ -177,7 +177,7 @@ const IG_CONNECT_URI = env("SUPABASE_URL") + "/functions/v1/instagram/ig-baglan"
 // eski "Instagram ile giriş" (instagram.com/oauth) kapalı; giriş facebook.com/dialog/oauth + config_id ile yapılır.
 const IG_LOGIN_CONFIG_ID = env("IG_LOGIN_CONFIG_ID", "1201848425701727");
 // WhatsApp (deneme): Meta'nın test numarası. Anahtar Secrets'ta (WA_TOKEN); hesap ilk mesajda bu tesise kaydedilir.
-const WA_PHONE_ID = env("WA_PHONE_ID", "1525934140597567");
+const WA_PHONE_ID = env("WA_PHONE_ID");
 const WA_TOKEN = env("WA_TOKEN");
 const WA_FID = env("WA_FID", "a0f60fce-ae8b-4f97-bc04-472bcaf40b30");
 const isWa = (a: Account | null | undefined) => a?.kanal === "whatsapp";
@@ -1051,8 +1051,17 @@ type Ev = { igId: string; userId: string; mid: string; text: string; echo: boole
 function parseWa(body: any): Ev[] {
   const out: Ev[] = [];
   for (const entry of body?.entry ?? []) for (const ch of entry.changes ?? []) {
-    if (ch.field !== "messages") continue;
     const v = ch.value ?? {};
+    if (ch.field === "smb_message_echoes") {
+      const pid0 = String(v.metadata?.phone_number_id ?? "");
+      for (const m of v.message_echoes ?? []) {
+        const to = String(m.to ?? "");
+        const t0 = m.type === "text" ? String(m.text?.body ?? "").trim() : m.type === "image" ? PHOTO_MARK : "";
+        if (pid0 && to && t0) out.push({ igId: pid0, userId: to, mid: String(m.id ?? ""), text: t0, echo: true, kind: "text" });
+      }
+      continue;
+    }
+    if (ch.field !== "messages") continue;
     const pid = String(v.metadata?.phone_number_id ?? "");
     const names: Record<string, string> = {};
     for (const c of v.contacts ?? []) names[String(c.wa_id)] = String(c.profile?.name ?? "");
@@ -1346,6 +1355,59 @@ async function handleIncoming(ev: Ev) {
 // Meta "Unified login" bağlantısı: işletme yetkilisi Meta'nın giriş adresini açıp onaylar, Meta buraya
 // bir kod ile döner; sunucu kodu süresiz anahtarla değiştirip veritabanına kaydeder (anahtarı kimse kopyalamaz).
 // Yalnızca veritabanında izin verilmiş Instagram hesabı (ig_allowed) bağlanabilir.
+// ---------------------------------------------------------------- WhatsApp bağlantısı (Embedded Signup)
+// haikoapp.com/wa-baglan.html Meta'nın "WhatsApp'ı bağla" penceresini açar (mevcut WhatsApp Business uygulaması
+// numarası korunur). Pencere kapanınca sayfa kodu, WABA ve telefon numarası kimliğini buraya POST eder.
+const WA_CORS = { "Access-Control-Allow-Origin": "https://haikoapp.com", "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "content-type", "Content-Type": "application/json; charset=utf-8" };
+async function waConnect(req: Request): Promise<Response> {
+  const out = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: WA_CORS });
+  if (req.method === "OPTIONS") return new Response(null, { headers: WA_CORS });
+  if (req.method !== "POST") return out({ ok: false, hata: "yöntem" }, 405);
+  const b: any = await req.json().catch(() => ({}));
+  const s = String(b.s ?? ""), code = String(b.code ?? ""), waba = String(b.waba_id ?? ""), pid = String(b.phone_number_id ?? "");
+  const coex = !!b.coex;
+  if (!/^[a-f0-9]{40,80}$/.test(s) || !code) return out({ ok: false, hata: "Bağlantı bilgisi eksik. Uygulamadan yeniden deneyin." }, 400);
+  if (!IG_LOGIN_APP_ID || !IG_LOGIN_SECRET) return out({ ok: false, hata: "WhatsApp bağlantısı henüz hazır değil." }, 503);
+  const take = await rpc<{ facility_id: string; slug: string } | null>("_ig_connect_take", { p_nonce: s }).catch(() => null);
+  if (!take?.facility_id) return out({ ok: false, hata: "Bağlantının süresi doldu. Uygulamadaki \"WhatsApp'ı bağla\" düğmesine yeniden basın." }, 400);
+  try {
+    const q = new URLSearchParams({ client_id: IG_LOGIN_APP_ID, client_secret: IG_LOGIN_SECRET, code });
+    const r = await fetch(HOST.fb + "/" + VER + "/oauth/access_token?" + q.toString(), { signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) throw new Error(j.error?.message ?? "HTTP " + r.status);
+    const token = String(j.access_token);
+    let wabaId = waba, phoneId = pid;
+    if (!wabaId || !phoneId) {
+      // Pencere kimlikleri göndermediyse anahtarın yetkili olduğu WhatsApp hesabını sor
+      const dbg = await graph(`/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(IG_LOGIN_APP_ID + "|" + IG_LOGIN_SECRET)}`, token, {}, "fb").catch(() => ({}));
+      const gs: any[] = dbg?.data?.granular_scopes ?? [];
+      wabaId = wabaId || String((gs.find((x) => x.scope === "whatsapp_business_management")?.target_ids ?? [])[0] ?? "");
+      if (wabaId && !phoneId) {
+        const ph = await graph(`/${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name`, token, {}, "fb").catch(() => ({ data: [] }));
+        phoneId = String(ph.data?.[0]?.id ?? "");
+      }
+    }
+    if (!wabaId || !phoneId) throw new Error("WhatsApp hesabı ya da numarası seçilmedi");
+    // Uygulamayı bu WhatsApp hesabının bildirimlerine abone et
+    await graph(`/${wabaId}/subscribed_apps`, token, { method: "POST" }, "fb").catch((e) => log("WA abonelik:", e.message));
+    // Yeni (Business uygulamasında olmayan) numara Cloud API'ye kaydedilir; mevcut uygulama numarası (coex) kaydedilmez
+    if (!coex) {
+      const pin = String(100000 + Math.floor(Math.random() * 900000));
+      await graph(`/${phoneId}/register`, token, { method: "POST", body: JSON.stringify({ messaging_product: "whatsapp", pin }) }, "fb")
+        .catch((e) => log("WA kayıt:", e.message));
+    }
+    const info = await graph(`/${phoneId}?fields=display_phone_number,verified_name`, token, {}, "fb").catch(() => ({}));
+    const label = String(info.display_phone_number ?? info.verified_name ?? "WhatsApp");
+    await rpc("_ig_account_set", { p_ig: phoneId, p_fid: take.facility_id, p_slug: take.slug, p_username: label,
+      p_token: token, p_env_sig: "", p_refreshed: true, p_mode: "fb", p_kanal: "whatsapp" });
+    return out({ ok: true, numara: label });
+  } catch (e) {
+    log("WhatsApp bağlantı hatası:", e instanceof Error ? e.message : e);
+    return out({ ok: false, hata: "WhatsApp bağlanamadı: " + (e instanceof Error ? e.message : String(e)) }, 400);
+  }
+}
+
 // ---------------------------------------------------------------- Facebook sayfası (Messenger) bağlantısı
 // Uygulama ig_connect_start'tan tek kullanımlık anahtar alır ve /instagram/fb-baglan-basla?s=<anahtar> açar.
 // Facebook onay sayfasından /instagram/baglan'a "m.<anahtar>" durumuyla dönülür; sayfa anahtarı süresizdir.
@@ -1613,6 +1675,7 @@ async function handler(req: Request): Promise<Response> {
     return new Response(WIDGET_JS, { headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" } });
   }
   if (req.method === "GET" && url.pathname.endsWith("/baglan")) return await connectCallback(url);
+  if (url.pathname.endsWith("/wa-baglan")) return await waConnect(req);
   if (req.method === "GET" && url.pathname.endsWith("/fb-baglan-basla")) return await fbConnectStart(url);
   if (req.method === "GET" && url.pathname.endsWith("/baglan-basla")) return await connectStart(url);
   if (req.method === "GET" && url.pathname.endsWith("/ig-baglan")) return await connectFinish(url);
