@@ -561,6 +561,15 @@ async function shortWa(ctx: Ctx, rs: WaRange[]) {
 // WhatsApp iletişim bloğu: cevapta WhatsApp bağlantısı ya da numarası geçiyorsa hepsi çıkarılır ve en sona
 // tek bir blok olarak eklenir: kısa hazır mesaj bağlantısı + "Aramak isterseniz telefon numaramız: …"
 async function mergeWaLinks(ctx: Ctx, text: string) {
+  // WhatsApp numarası yoksa ya da konuşma zaten WhatsApp'taysa: yönlendirme cümlesi "biz döneceğiz"e çevrilir, bağlantılar çıkarılır
+  if (isWa(ctx.a) || !waNumber(ctx.cfg)) {
+    return text
+      .replace(/rezervasyon sorumlumuza WhatsApp'tan yazarsanız sevinirim\.?(\s*Mesajınız hazır, bağlantıya dokunmanız yeterli\.?)?/gi, "rezervasyon sorumlumuz bu sohbetten size en kısa sürede dönüş yapacak.")
+      .replace(/^\s*WhatsApp\s*[:：].*$/gim, "")
+      .replace(/(https?:\/\/)?(api\.)?wa\.me\/\S*/gi, "")
+      .replace(/^\s*Aramak isterseniz telefon numaramız:.*$/gim, "")
+      .replace(/\n{3,}/g, "\n\n").trim();
+  }
   const host = SITE_URL.replace(/^https?:\/\//, "").replace(/\./g, "\\.");
   const reLink = new RegExp("(https?:\\/\\/)?(api\\.)?wa\\.me\\/\\d+(\\?text=\\S*)?|(https?:\\/\\/)?(www\\.)?" + host + "\\/\\?wa=[a-z0-9]+", "gi");
   const num = waShow(ctx.cfg);
@@ -1315,6 +1324,9 @@ async function handleIncoming(ev: Ev) {
     if (isWa(a) && wm) {
       reply = reply.slice(0, wm.index).trim();
       await rpc("_ig_handoff", { p_ig: a.ig_id, p_user: ev.userId, p_hours: 6, p_body: "WhatsApp'ta müşteri fiyat/rezervasyon istiyor; konuşma size devredildi." }).catch(() => {});
+    }
+    if (!isWa(a) && /rezervasyon sorumlumuz bu sohbetten/i.test(reply)) {
+      await rpc("_ig_handoff", { p_ig: a.ig_id, p_user: ev.userId, p_hours: 6, p_body: "Müşteri fiyat/rezervasyon istiyor; konuşma size devredildi." }).catch(() => {});
     }
     const cardsOn = isWa(a) ? !!gUrl0(cfg) : waCardOn(cfg, ctx.username);
     const card = wm && cardsOn && !isWa(a) ? wm[1] : "";
