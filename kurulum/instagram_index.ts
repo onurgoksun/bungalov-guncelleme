@@ -176,6 +176,11 @@ const IG_CONNECT_URI = env("SUPABASE_URL") + "/functions/v1/instagram/ig-baglan"
 // Haiko uygulamasının "Facebook Login for Business" yapılandırması (Instagram girişiyle uyumlu). Yeni Meta uygulamalarında
 // eski "Instagram ile giriş" (instagram.com/oauth) kapalı; giriş facebook.com/dialog/oauth + config_id ile yapılır.
 const IG_LOGIN_CONFIG_ID = env("IG_LOGIN_CONFIG_ID", "1201848425701727");
+// WhatsApp (deneme): Meta'nın test numarası. Anahtar Secrets'ta (WA_TOKEN); hesap ilk mesajda bu tesise kaydedilir.
+const WA_PHONE_ID = env("WA_PHONE_ID", "1525934140597567");
+const WA_TOKEN = env("WA_TOKEN");
+const WA_FID = env("WA_FID", "a0f60fce-ae8b-4f97-bc04-472bcaf40b30");
+const isWa = (a: Account | null | undefined) => a?.kanal === "whatsapp";
 // Dolar / milyon token (Anthropic fiyat listesi): [girdi, çıktı]
 const PRICES: Record<string, [number, number]> = { haiku: [0.10, 0.50], sonnet: [PRICE_IN, PRICE_OUT], opus: [5, 25] };
 function aiCost(u: any, model = AI_MODEL): number {
@@ -295,7 +300,13 @@ async function registerFromEnv(): Promise<Account | null> {
 
 async function account(igId: string): Promise<Account | null> {
   let a = await rpc<Account | null>("_ig_account", { p_ig: igId });
-  if (a && ENV_TOKEN && a.env_sig && a.env_sig !== (await sha16(ENV_TOKEN))) a = null;  // Secrets'a yeni anahtar girilmiş (yalnızca ortamdan kaydedilen hesap)
+  if (a && !isWa(a) && ENV_TOKEN && a.env_sig && a.env_sig !== (await sha16(ENV_TOKEN))) a = null;  // Secrets'a yeni anahtar girilmiş (yalnızca ortamdan kaydedilen hesap)
+  if (igId === WA_PHONE_ID && WA_TOKEN && (!a || (isWa(a) && a.env_sig !== (await sha16(WA_TOKEN))))) {
+    const fac = await rpc<any>("_fac_data", { p_fid: WA_FID }).catch(() => null);
+    await rpc("_ig_account_set", { p_ig: igId, p_fid: WA_FID, p_slug: String(fac?.slug ?? ""), p_username: "WhatsApp", p_token: WA_TOKEN,
+      p_env_sig: await sha16(WA_TOKEN), p_refreshed: false, p_mode: "fb", p_kanal: "whatsapp" });
+    a = await rpc<Account | null>("_ig_account", { p_ig: igId });
+  }
   if (!a) {
     const r = await registerFromEnv();
     if (r && r.ig_id === igId) a = r;
@@ -393,7 +404,16 @@ async function historyJob(days: number) {
 
 // ---------------------------------------------------------------- Instagram'a mesaj
 const PHOTO_MARK = "[fotoğraf]";
+async function waSend(a: Account, payload: any): Promise<string> {
+  const j = await graph(`/${a.ig_id}/messages`, a.token, { method: "POST", body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", ...payload }) }, "fb");
+  return String(j?.messages?.[0]?.id ?? "");
+}
+async function waButton(a: Account, userId: string, text: string, label: string, url: string): Promise<string> {
+  return await waSend(a, { to: userId, type: "interactive", interactive: { type: "cta_url", body: { text: text.slice(0, 1000) },
+    action: { name: "cta_url", parameters: { display_text: label.slice(0, 20), url } } } });
+}
 async function sendImage(a: Account, userId: string, url: string): Promise<string> {
+  if (isWa(a)) return await waSend(a, { to: userId, type: "image", image: { link: url } });
   const j = await graph(msgPath(a), a.token, { method: "POST", body: JSON.stringify({ recipient: { id: userId }, message: { attachment: { type: "image", payload: { url } } } }) }, a.mode);
   return String(j?.message_id ?? "");
 }
@@ -408,15 +428,18 @@ async function sendWaCard(a: Account, userId: string, url: string): Promise<stri
 }
 // Google sayfası kartı: adres, yol tarifi, puan ve yorumlar için "Google'da aç" düğmesi
 async function sendKtbCard(a: Account, userId: string, url: string): Promise<string> {
+  if (isWa(a)) return await waButton(a, userId, "T.C. Kültür ve Turizm Bakanlığı · Turizm Amaçlı Kiralanan Konut İzin Belgesi", "Belgeyi doğrula", url);
   const el = { title: "T.C. Kültür ve Turizm Bakanlığı", subtitle: "Turizm Amaçlı Kiralanan Konut İzin Belgesi · resmi doğrulama", buttons: [{ type: "web_url", url, title: "Belgeyi doğrula" }] };
   const j = await graph(msgPath(a), a.token, { method: "POST", body: JSON.stringify({ recipient: { id: userId }, message: { attachment: { type: "template", payload: { template_type: "generic", elements: [el] } } } }) }, a.mode);
   return String(j?.message_id ?? "");
 }
 async function sendGoogleCard(a: Account, userId: string, url: string): Promise<string> {
+  if (isWa(a)) return await waButton(a, userId, "Adres, yol tarifi, puanımız ve misafir yorumları", "Google'da aç", url);
   const el = { title: (a.slug || "") === SLUG ? "Labella Bungalov Sapanca · Google" : "Google sayfamız", subtitle: "Adres, yol tarifi, puanımız ve misafir yorumları", buttons: [{ type: "web_url", url, title: "Google'da aç" }] };
   const j = await graph(msgPath(a), a.token, { method: "POST", body: JSON.stringify({ recipient: { id: userId }, message: { attachment: { type: "template", payload: { template_type: "generic", elements: [el] } } } }) }, a.mode);
   return String(j?.message_id ?? "");
 }
+const gUrl0 = (cfg: any) => googleUrl(cfg);
 function waCardOn(cfg: any, username: string) {
   if (cfg?.wa_kart === true) return true;
   const testers: string[] = (Array.isArray(cfg?.test_hesaplar) ? cfg.test_hesaplar : []).map((x: any) => String(x).toLowerCase().replace(/^@/, ""));
@@ -429,12 +452,14 @@ function photoUrls(cfg: any): string[] {
 async function sendText(a: Account, userId: string, text: string): Promise<string[]> {
   const mids: string[] = [];
   for (const part of splitText(text, 950)) {
+    if (isWa(a)) { mids.push(await waSend(a, { to: userId, type: "text", text: { body: part, preview_url: true } })); continue; }
     const j = await graph(msgPath(a), a.token, { method: "POST", body: JSON.stringify({ recipient: { id: userId }, message: { text: part } }) }, a.mode);
     mids.push(String(j.message_id ?? ""));
   }
   return mids;
 }
 async function senderAction(a: Account, userId: string, action: "typing_on" | "mark_seen") {
+  if (isWa(a)) return;  // WhatsApp'ta okundu bilgisi mesaj numarasıyla ayrıca gönderilir (waSeen)
   await graph(msgPath(a), a.token, { method: "POST", body: JSON.stringify({ recipient: { id: userId }, sender_action: action }) }, a.mode).catch(() => {});
 }
 function splitText(t: string, max: number): string[] {
@@ -841,8 +866,12 @@ function systemPrompt(ctx: Ctx, first: boolean) {
   const name = f.name || "işletmemiz";
   const now = nowTR();
   const total = (f.bungalows ?? []).filter((b: any) => !b.archived).length;
-  const kanalAd = ctx.a?.kanal === "messenger" ? "Facebook sayfası (Messenger)" : "Instagram";
-  const fixed = `${name}'un ${kanalAd} mesajlarını işletme adına cevaplıyorsun. İşletmenin ağzından, "biz" diliyle (ör. "bungalovlarımız", "size yardımcı olalım") sıcak ve samimi yazarsın.
+  const kanalAd = ctx.a?.kanal === "messenger" ? "Facebook sayfası (Messenger)" : ctx.a?.kanal === "whatsapp" ? "WhatsApp" : "Instagram";
+  const fixed = `${name}'un ${kanalAd} mesajlarını işletme adına cevaplıyorsun. İşletmenin ağzından, "biz" diliyle (ör. "bungalovlarımız", "size yardımcı olalım") sıcak ve samimi yazarsın.${ctx.a?.kanal === "whatsapp" ? `
+
+WHATSAPP SOHBETİ
+- Bu konuşma zaten WhatsApp'ta. Müşteriyi WhatsApp'a yönlendirme, wa.me bağlantısı ya da "WhatsApp'tan yazın" deme.
+- Fiyat ya da kesin rezervasyon isteyen müşteriye tarihleri ve kişi sayısını netleştirdikten sonra "Rezervasyon sorumlumuz bu sohbetten size en kısa sürede dönecek" de.` : ""}
 
 KİMLİK
 - Kendini tanıtma; yapay zekâ, bot ya da dijital asistan olduğunu kendiliğinden söyleme. Kendine insan adı da uydurma, "ben ... " diye bir kişi gibi tanıtma.
@@ -1003,6 +1032,7 @@ async function askAI(ctx: Ctx, history: any[], first: boolean): Promise<string> 
 // ---------------------------------------------------------------- mesaj işleme
 // Müşterinin Instagram adını ve kullanıcı adını alır (hitap için)
 async function fetchProfile(a: Account, userId: string) {
+  if (isWa(a)) return;  // WhatsApp'ta ad, gelen mesajla birlikte kaydedilir
   for (const fields of a.kanal === "messenger" ? ["name", "first_name,last_name"] : ["name,username", "username", "name"]) {
     try {
       const u = await graph(`/${userId}?fields=${fields}`, a.token, {}, a.mode);
@@ -1015,7 +1045,32 @@ async function fetchProfile(a: Account, userId: string) {
   }
 }
 
-type Ev = { igId: string; userId: string; mid: string; text: string; echo: boolean; kind: "text" | "media" | "other" };
+type Ev = { igId: string; userId: string; mid: string; text: string; echo: boolean; kind: "text" | "media" | "other"; name?: string };
+
+// WhatsApp Cloud API bildirimleri (object = "whatsapp_business_account")
+function parseWa(body: any): Ev[] {
+  const out: Ev[] = [];
+  for (const entry of body?.entry ?? []) for (const ch of entry.changes ?? []) {
+    if (ch.field !== "messages") continue;
+    const v = ch.value ?? {};
+    const pid = String(v.metadata?.phone_number_id ?? "");
+    const names: Record<string, string> = {};
+    for (const c of v.contacts ?? []) names[String(c.wa_id)] = String(c.profile?.name ?? "");
+    for (const m of v.messages ?? []) {
+      const from = String(m.from ?? "");
+      if (!pid || !from) continue;
+      const ty = String(m.type ?? "");
+      let t = ty === "text" ? String(m.text?.body ?? "").trim()
+        : ty === "button" ? String(m.button?.text ?? "") : ty === "interactive" ? String(m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? "")
+        : ty === "audio" ? "[sesli mesaj gönderdi — dinleyemiyorsun; kibarca yazmasını iste]"
+        : ty === "image" ? (String(m.image?.caption ?? "").trim() || "[bir görsel paylaştı]")
+        : ty === "location" ? "[konum paylaştı]" : ty ? "[bir dosya/mesaj paylaştı]" : "";
+      if (!t) continue;
+      out.push({ igId: pid, userId: from, mid: String(m.id ?? ""), text: t, echo: false, kind: ty === "text" ? "text" : "media", name: names[from] || "" });
+    }
+  }
+  return out;
+}
 
 function parseEvents(body: any): Ev[] {
   const out: Ev[] = [];
@@ -1183,7 +1238,10 @@ async function handleIncoming(ev: Ev) {
       return;
     }
   }
-  if (!th?.name || !th?.username) bg(fetchProfile(a, ev.userId));
+  if (isWa(a)) {
+    if (ev.name && th?.name !== ev.name) await rpc("_ig_set_profile", { p_ig: a.ig_id, p_user: ev.userId, p_username: "", p_name: ev.name }).catch(() => {});
+    if (ev.mid) await waSend(a, { status: "read", message_id: ev.mid }).catch(() => {});
+  } else if (!th?.name || !th?.username) bg(fetchProfile(a, ev.userId));
   await senderAction(a, ev.userId, "mark_seen");
   // Görsel/gönderi paylaşanlar çoğu zaman hemen ardından ne istediğini yazar: biraz daha bekle ki ikisi birlikte cevaplansın
   await sleep(ev.kind === "media" ? MEDIA_WAIT_MS : WAIT_MS);
@@ -1226,8 +1284,12 @@ async function handleIncoming(ev: Ev) {
     if (newer?.skip === "yeni_mesaj" || !reply) return;
     // Son satır "WhatsApp: https://wa.me/…" ise (açıksa) düğmeli kart olarak gönder
     const wm = reply.match(/\n?WhatsApp:\s*(https:\/\/wa\.me\/\S+)\s*$/);
-    const cardsOn = waCardOn(cfg, ctx.username);
-    const card = wm && cardsOn ? wm[1] : "";
+    if (isWa(a) && wm) {
+      reply = reply.slice(0, wm.index).trim();
+      await rpc("_ig_handoff", { p_ig: a.ig_id, p_user: ev.userId, p_hours: 6, p_body: "WhatsApp'ta müşteri fiyat/rezervasyon istiyor; konuşma size devredildi." }).catch(() => {});
+    }
+    const cardsOn = isWa(a) ? !!gUrl0(cfg) : waCardOn(cfg, ctx.username);
+    const card = wm && cardsOn && !isWa(a) ? wm[1] : "";
     let body = card ? reply.slice(0, wm!.index).trim() : reply;
     // Google sayfası bağlantısı da yazı yerine kart olarak gider
     const gUrl = googleUrl(cfg);
@@ -1573,6 +1635,10 @@ async function handler(req: Request): Promise<Response> {
     if (!okSig) return new Response("bad signature", { status: 401 });
     let body: any = {};
     try { body = JSON.parse(raw); } catch { return new Response("ok"); }
+    if (body.object === "whatsapp_business_account") {
+      for (const ev of parseWa(body)) bg(handleIncoming(ev));
+      return new Response("ok");
+    }
     if (body.object !== "instagram" && body.object !== "page") return new Response("ok");
     const events = parseEvents(body);
     // Meta hızlı cevap bekler: işleme arka planda devam eder
