@@ -1,18 +1,18 @@
 {
- "build": 125,
- "version": "4.69",
+ "build": 126,
+ "version": "4.70",
  "notes": [
-  "Asistan ayarları yenilendi: kanal seçimi, çalışma saatleri, karşılama mesajı, hazır cevaplar|Asistanı dene: kaydetmeden müşteri gibi deneme"
+  "Asistan: web sitesi ve hesaplardan öğrenme|Asistanı 5 adımda kurun rehberi"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_125_windows.pck",
-  "sha256": "ad1e0db979e42018f3bb52fcbde286f4ccd87d195c68db38a28aaf9c49a2fbe3",
-  "size": 4291520
+  "file": "paketler/bungalov_126_windows.pck",
+  "sha256": "aff89a80e4421fc361be0363857ecb454ea857a9169c586ef1df6a2100ce0931",
+  "size": 4296896
  },
  "android": {
-  "file": "paketler/bungalov_125_android.pck",
-  "sha256": "ad1e0db979e42018f3bb52fcbde286f4ccd87d195c68db38a28aaf9c49a2fbe3",
-  "size": 4291520
+  "file": "paketler/bungalov_126_android.pck",
+  "sha256": "aff89a80e4421fc361be0363857ecb454ea857a9169c586ef1df6a2100ce0931",
+  "size": 4296896
  }
 }
