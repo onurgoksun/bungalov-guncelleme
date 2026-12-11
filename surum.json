@@ -1,18 +1,18 @@
 {
- "build": 139,
- "version": "4.83",
+ "build": 140,
+ "version": "4.84",
  "notes": [
-  "Telefon: Takvim artık üç sekmeli (Bugün, Bungalovlar, Ay). Telefon yan çevrilince de telefon düzeni kullanılıyor; menü sola geçiyor, yazılar büyük kalıyor."
+  "Telefon: Ay sekmesinde güne dokununca doluluk aynı sayfada; Bungalovlar gün gün kayıyor. Kaynak artık Instagram olarak görünüyor. Misafirler ve Muhasebe ay ay kaydırılıyor, kalan ödemeler yanıp sönüyor, kişiler sıralanabiliyor. Asistan artık Haiko: Genel / Bekleyen / Konuşmalar sekmeleri. Ayarlar taşmıyor, tema değişince Ayarlar'da kalıyor."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_139_windows.pck",
-  "sha256": "c2c6f20a265e7e5bbaa909b876109db8130b8f853afa1c2c8f93cd067325895c",
-  "size": 4359440
+  "file": "paketler/bungalov_140_windows.pck",
+  "sha256": "d40e85e340f033b6eedeb9901735bd9b928ec4afd926ee1dba4791f971f89c0b",
+  "size": 4384416
  },
  "android": {
-  "file": "paketler/bungalov_139_android.pck",
-  "sha256": "c2c6f20a265e7e5bbaa909b876109db8130b8f853afa1c2c8f93cd067325895c",
-  "size": 4359440
+  "file": "paketler/bungalov_140_android.pck",
+  "sha256": "d40e85e340f033b6eedeb9901735bd9b928ec4afd926ee1dba4791f971f89c0b",
+  "size": 4384416
  }
 }
