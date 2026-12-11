@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhatsApp'ı bağla · Haiko</title>
+<link rel="icon" href="index.icon.png">
+<style>
+  :root { --bg:#f7f5f2; --card:#fff; --ink:#16130f; --muted:#6b645b; --line:#e8e2d9; --wa:#1fa855; --accent:#e8590c; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:16px; background:var(--bg); color:var(--ink);
+         font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .card { width:100%; max-width:440px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:28px 24px; text-align:center; }
+  .logo { font-weight:800; font-size:28px; letter-spacing:-.5px; } .logo b { color:var(--accent); }
+  h1 { font-size:20px; margin:18px 0 8px; } p { color:var(--muted); line-height:1.55; margin:8px 0; font-size:15px; }
+  ol { text-align:left; color:var(--muted); line-height:1.6; font-size:14px; padding-left:20px; margin:14px 0 6px; }
+  button { width:100%; border:0; border-radius:12px; padding:15px 18px; font-size:17px; font-weight:700; cursor:pointer; margin-top:16px; }
+  .wa { background:var(--wa); color:#fff; } .wa:disabled { opacity:.6; cursor:default; }
+  .alt { background:none; color:var(--muted); font-weight:500; font-size:14px; margin-top:6px; text-decoration:underline; }
+  .msg { margin-top:16px; font-size:15px; } .ok { color:#1a7f3c; font-weight:600; } .err { color:#b42318; }
+  .big { font-size:44px; }
+</style>
+</head>
+<body>
+<div class="card" id="kart">
+  <div class="logo">haik<b>●</b></div>
+  <h1>WhatsApp'ınızı asistana bağlayın</h1>
+  <p>Şu an kullandığınız <strong>WhatsApp Business</strong> numaranız aynen kalır; telefonunuzdan yazmaya devam edersiniz. Asistan sizin yerinize müşterilere cevap verir.</p>
+  <ol>
+    <li>Aşağıdaki yeşil düğmeye dokunun.</li>
+    <li>Açılan pencerede Facebook hesabınızla devam edin ve numaranızı seçin.</li>
+    <li>Telefonunuzdaki WhatsApp Business uygulamasında çıkan onayı kabul edin.</li>
+  </ol>
+  <button class="wa" id="bagla">WhatsApp'ı bağla</button>
+  <button class="alt" id="yeni">WhatsApp Business uygulamasında olmayan yeni bir numara bağlayacağım</button>
+  <div class="msg" id="msg"></div>
+</div>
+<script>
+(function () {
+  var APP_ID = "2580215692459485", CONFIG_ID = "2243379719868061";
+  var API = "https://sbqjblbiwivytybtlxdi.supabase.co/functions/v1/instagram/wa-baglan";
+  var s = new URLSearchParams(location.search).get("s") || "";
+  var msg = document.getElementById("msg"), b1 = document.getElementById("bagla"), b2 = document.getElementById("yeni");
+  var info = {}, coex = true;
+  function show(t, cls) { msg.className = "msg " + (cls || ""); msg.textContent = t; }
+  if (!/^[a-f0-9]{40,80}$/.test(s)) { show("Bu sayfayı uygulamadaki \"WhatsApp'ı bağla\" düğmesiyle açın.", "err"); b1.disabled = true; b2.style.display = "none"; return; }
+  // Meta penceresi seçilen WhatsApp hesabı ve numarayı bu mesajla bildirir
+  window.addEventListener("message", function (e) {
+    if (!/facebook\.com$/.test(new URL(e.origin).hostname)) return;
+    try {
+      var d = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
+      if (d && d.type === "WA_EMBEDDED_SIGNUP") {
+        if (d.data) { info.waba_id = d.data.waba_id || info.waba_id; info.phone_number_id = d.data.phone_number_id || info.phone_number_id; }
+        if (d.event === "CANCEL") show("Bağlantı yarıda kaldı. Tekrar denemek için düğmeye dokunun.", "err");
+      }
+    } catch (_) {}
+  });
+  window.fbAsyncInit = function () { FB.init({ appId: APP_ID, autoLogAppEvents: true, xfbml: false, version: "v25.0" }); };
+  function start(isCoex) {
+    coex = isCoex;
+    if (!window.FB) { show("Meta penceresi yüklenemedi. Sayfayı yenileyip tekrar deneyin.", "err"); return; }
+    b1.disabled = true; show("Meta penceresi açılıyor…");
+    var extras = { setup: {}, sessionInfoVersion: "3" };
+    if (isCoex) extras.featureType = "whatsapp_business_app_onboarding";
+    FB.login(function (res) {
+      var code = res && res.authResponse && res.authResponse.code;
+      if (!code) { b1.disabled = false; show("Bağlantı tamamlanmadı. Tekrar denemek için düğmeye dokunun.", "err"); return; }
+      show("Bağlanıyor…");
+      fetch(API, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ s: s, code: code, waba_id: info.waba_id || "", phone_number_id: info.phone_number_id || "", coex: coex }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j.ok) {
+            document.getElementById("kart").innerHTML = '<div class="big">✅</div><h1>WhatsApp bağlandı</h1><p><strong>' +
+              String(j.numara || "").replace(/[<>&]/g, "") + '</strong> numaranız asistana bağlandı.</p><p>Uygulamaya dönüp Asistan sekmesinde Yenile\'ye dokunun.</p>';
+          } else { b1.disabled = false; show(j.hata || "Bağlanamadı.", "err"); }
+        })
+        .catch(function () { b1.disabled = false; show("Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.", "err"); });
+    }, { config_id: CONFIG_ID, response_type: "code", override_default_response_type: true, extras: extras });
+  }
+  b1.addEventListener("click", function () { start(true); });
+  b2.addEventListener("click", function () { start(false); });
+})();
+</script>
+<script async defer crossorigin="anonymous" src="https://connect.facebook.net/tr_TR/sdk.js"></script>
+</body>
+</html>
