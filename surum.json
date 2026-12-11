@@ -1,18 +1,18 @@
 {
- "build": 148,
- "version": "4.92",
+ "build": 149,
+ "version": "4.93",
  "notes": [
-  "Hareket kaydında uygulamayı açan cihazın sürümü de yazıyor."
+  "Haiko > Hesaplarınız: Instagram, WhatsApp ve Facebook kendi logolarıyla."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_148_windows.pck",
-  "sha256": "83fd0ce7ac3167b3e75386df40f788b3593997dd8693d485ab7177011d0eeef9",
-  "size": 6857312
+  "file": "paketler/bungalov_149_windows.pck",
+  "sha256": "be6910d7a6401e4dc7b29577ee7f9d699dc7caeaa088398de7a0da8fbcd87053",
+  "size": 6882752
  },
  "android": {
-  "file": "paketler/bungalov_148_android.pck",
-  "sha256": "83fd0ce7ac3167b3e75386df40f788b3593997dd8693d485ab7177011d0eeef9",
-  "size": 6857312
+  "file": "paketler/bungalov_149_android.pck",
+  "sha256": "be6910d7a6401e4dc7b29577ee7f9d699dc7caeaa088398de7a0da8fbcd87053",
+  "size": 6882752
  }
 }
