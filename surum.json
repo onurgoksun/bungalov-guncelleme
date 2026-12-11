@@ -1,18 +1,20 @@
 {
- "build": 128,
- "version": "4.72",
+ "build": 129,
+ "version": "4.73",
  "notes": [
-  "Haiko'nun konuşma balonları ve maskotun arka planı artık beyaz (gece modunda da)."
+  "Yeni görünüm: Haiko renkleri (turuncu, krem, koyu) ve daha belirgin cam yüzeyler.",
+  "Takvim baştan yenilendi: yuvarlak rezervasyon kapsülleri, misafir baş harfleri, kaynak simgeleri (Airbnb, web, telefon), bungalov doluluk halkaları.",
+  "Yeni bungalov simgeleri; Bugün panelinde simgeli özet kutuları ve simgeli düğmeler."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_128_windows.pck",
-  "sha256": "41b2a3ed2e73629ec7c1c2b25e2c6e834c6e4d92397d5ef4d48091507e6b5514",
-  "size": 4326016
+  "file": "paketler/bungalov_129_windows.pck",
+  "sha256": "4fa3cf75bbf8460a2d28d5c3356cfe30bffdefedcd6997f9acc2cc81e09fd592",
+  "size": 4331840
  },
  "android": {
-  "file": "paketler/bungalov_128_android.pck",
-  "sha256": "41b2a3ed2e73629ec7c1c2b25e2c6e834c6e4d92397d5ef4d48091507e6b5514",
-  "size": 4326016
+  "file": "paketler/bungalov_129_android.pck",
+  "sha256": "4fa3cf75bbf8460a2d28d5c3356cfe30bffdefedcd6997f9acc2cc81e09fd592",
+  "size": 4331840
  }
 }
