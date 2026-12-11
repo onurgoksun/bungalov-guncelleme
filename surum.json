@@ -1,18 +1,18 @@
 {
- "build": 124,
- "version": "4.68",
+ "build": 125,
+ "version": "4.69",
  "notes": [
-  "Asistan: WhatsApp'ı bağla düğmesi|Sayfa adresleri haikoapp.com"
+  "Asistan ayarları yenilendi: kanal seçimi, çalışma saatleri, karşılama mesajı, hazır cevaplar|Asistanı dene: kaydetmeden müşteri gibi deneme"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_124_windows.pck",
-  "sha256": "1fd1291d56d00d175c070f28525529599c41c4c009327f5d2ff869a09db94b6f",
-  "size": 4285696
+  "file": "paketler/bungalov_125_windows.pck",
+  "sha256": "ad1e0db979e42018f3bb52fcbde286f4ccd87d195c68db38a28aaf9c49a2fbe3",
+  "size": 4291520
  },
  "android": {
-  "file": "paketler/bungalov_124_android.pck",
-  "sha256": "1fd1291d56d00d175c070f28525529599c41c4c009327f5d2ff869a09db94b6f",
-  "size": 4285696
+  "file": "paketler/bungalov_125_android.pck",
+  "sha256": "ad1e0db979e42018f3bb52fcbde286f4ccd87d195c68db38a28aaf9c49a2fbe3",
+  "size": 4291520
  }
 }
