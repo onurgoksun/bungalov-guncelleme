@@ -1,18 +1,18 @@
 {
- "build": 146,
- "version": "4.90",
+ "build": 147,
+ "version": "4.91",
  "notes": [
-  "Güncellemeler artık kendiliğinden iniyor: yeni sürüm arka planda indirilir, uygulama kapatılıp açılınca açılır."
+  "Düzeltme: Misafirler'de sıralama düğmesine basınca uygulama kapanıyordu; sıralama artık alttan açılan pencerede."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_146_windows.pck",
-  "sha256": "944aaa50a2cbe2f2176726a30e679281a45238753f45a198a2dd1e8c85b8248f",
-  "size": 6857776
+  "file": "paketler/bungalov_147_windows.pck",
+  "sha256": "a669489804634b81eace866cd16511a52e62ae389fc31c48b0fa3caadc37c305",
+  "size": 6857312
  },
  "android": {
-  "file": "paketler/bungalov_146_android.pck",
-  "sha256": "944aaa50a2cbe2f2176726a30e679281a45238753f45a198a2dd1e8c85b8248f",
-  "size": 6857776
+  "file": "paketler/bungalov_147_android.pck",
+  "sha256": "a669489804634b81eace866cd16511a52e62ae389fc31c48b0fa3caadc37c305",
+  "size": 6857312
  }
 }
