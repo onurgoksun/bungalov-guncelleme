@@ -1,18 +1,18 @@
 {
- "build": 123,
- "version": "4.67",
+ "build": 124,
+ "version": "4.68",
  "notes": [
-  "Asistan: Facebook sayfası (Messenger) bağlantısı"
+  "Asistan: WhatsApp'ı bağla düğmesi|Sayfa adresleri haikoapp.com"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_123_windows.pck",
-  "sha256": "1be4c366c15701278bf645fe0b9acebdcc37874a98f4ee1ab5003e691ac97e9b",
-  "size": 4285328
+  "file": "paketler/bungalov_124_windows.pck",
+  "sha256": "1fd1291d56d00d175c070f28525529599c41c4c009327f5d2ff869a09db94b6f",
+  "size": 4285696
  },
  "android": {
-  "file": "paketler/bungalov_123_android.pck",
-  "sha256": "1be4c366c15701278bf645fe0b9acebdcc37874a98f4ee1ab5003e691ac97e9b",
-  "size": 4285328
+  "file": "paketler/bungalov_124_android.pck",
+  "sha256": "1fd1291d56d00d175c070f28525529599c41c4c009327f5d2ff869a09db94b6f",
+  "size": 4285696
  }
 }
