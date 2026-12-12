@@ -176,6 +176,12 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
 .gt .gc.rg { background: #ead9bf; }
 .gt .gc.rg.kp { background: #bfe3cc; }
 .cal-ft .lg .kk { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: #dff3e7; border: 1px solid #9fd8b4; vertical-align: -2px; margin: 0 5px 0 10px; }
+.sendika { margin: 12px 0 4px; }
+.sendika label { display: block; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--brand2); margin-bottom: 6px; }
+.sendika label span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink3); }
+.sendika input { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid var(--line2); border-radius: 4px; font: inherit; font-size: 15px; background: #fff; }
+.sendika input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.sendika .s { font-size: 12.5px; color: var(--ink2); margin-top: 6px; }
 .price { margin-top: 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .price .t { font-size: 13px; color: var(--ink2); }
 .price .v { font-family: var(--serif); font-size: 26px; }
@@ -281,6 +287,9 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
             <div class="row"><div><div class="t">Bungalov sayısı</div><div class="s" id="uHint">Aynı tarihlerde birden fazla</div></div>
               <div class="step"><button type="button" id="uMinus" aria-label="Azalt">−</button><span id="uVal">1</span><button type="button" id="uPlus" aria-label="Artır">+</button></div></div>
           </div>
+          <div class="sendika" id="sendikaBox"><label for="sendikaKod">Sendika kodu <span>(varsa)</span></label>
+            <input id="sendikaKod" type="text" autocomplete="off" maxlength="30" placeholder="Kodunuzu yazın">
+            <div class="s">Sendika üyelerine %10 indirim. Kodunuz rezervasyon sorumlumuz tarafından doğrulandıktan sonra uygulanır.</div></div>
           <button class="primary" id="next1" disabled>Tarih seçin</button>
           <div class="sumline hidden" id="sumline" role="status"><b id="nightsTxt"></b><div class="av" id="availTxt"></div>
             <div class="bglist hidden" id="bgList"></div>
@@ -448,6 +457,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
       if (my !== qSeq) return;
       S.quote = j && Number(j.total) > 0 && !j.full ? j : null;
       S.qfull = !!(j && j.full);
+      S.qbel = !!(j && j.belirsiz);
       S.qdone = true;
       drawForm();
     }).catch(function () { if (my === qSeq) { S.quote = null; S.qdone = true; drawForm(); } });
@@ -505,13 +515,16 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
     var ub = $("uzatBtn");
     if (ub) ub.onclick = function () { S.co = ub.dataset.co; S.step = 1; draw(); };
   }
+  function sendikaKod() { var e = $("sendikaKod"); return e ? e.value.replace(/[^\wçğıöşüÇĞİÖŞÜ -]/g, "").trim().slice(0, 30) : ""; }
   function waText() {
     var n = diff(S.ci, S.co);
     var t = "Merhaba Labella Bungalov,\nWeb sitenizden rezervasyon yapmak istiyorum.\n" +
       "Giriş: " + pretty(S.ci) + "\nÇıkış: " + pretty(S.co) + " (" + n + " gece)\n" +
       S.guests + " kişi" + (S.units > 1 ? ", " + S.units + " bungalov" : "") + "\n" +
       (S.bsel && S.bgs ? "Tercihim: " + (S.bgs.filter(function (b) { return b.id === S.bsel; })[0] || {}).ad + "\n" : "") +
+      (sendikaKod() ? "Sendika kodum: " + sendikaKod() + " (%10 sendika indirimi)\n" : "") +
       (S.split ? "Bu tarihler için müsaitlik soruyorum (sitede her gece boş görünüyor ama aynı bungalovda kesintisiz yer çıkmadı)." :
+       S.qbel ? "Bu tarihler için fiyat öğrenmek istiyorum." :
         (S.quote ? "Sitedeki toplam fiyat: " + tl(S.quote.total) + "\n" : "") + "Kapora ödemek istiyorum.");
     return t;
   }
@@ -693,7 +706,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
     if (WA_MODE && n && !tooFew && !guestLimit) {
       quote();
       if (qKey === S.ci + "|" + S.co + "|" + S.units && S.qdone) {
-        if (S.quote) available = true;            // sunucu: bu tarihlerde yer var
+        if (S.quote || S.qbel) available = true;  // sunucu: bu tarihlerde yer var (qbel: fiyat henüz belirlenmedi)
         // her gece boş bungalov var ama hepsi aynı bungalov değil: tesis değişiklik yapıp yer açabilir, sorulsun
         else if (S.qfull) { available = false; split = true; }
       } else if (!available) pending = true;     // takvim kesin söyleyemiyor: sunucu cevabı bekleniyor
@@ -742,7 +755,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
       if (n) loadBungalows(); else { bKey = ""; S.bgs = null; S.bsel = null; }
       drawBungalows();
       // kaç bungalovun boş olduğu ticari bilgi: WhatsApp modunda yalnız "müsait" denir
-      if (n && available) $("availTxt").textContent = "Seçtiğiniz tarihler müsait.";
+      if (n && available) $("availTxt").textContent = S.qbel ? "Seçtiğiniz tarihler müsait. Bu dönem için fiyatlarımız henüz belirlenmedi; dilerseniz rezervasyon sorumlumuzla WhatsApp'tan konuşabilirsiniz." : "Seçtiğiniz tarihler müsait.";
       var showP = !!(n && available && S.quote && S.quote.total > 0);
       $("priceBox").classList.toggle("hidden", !showP);
       if (showP) {
@@ -751,9 +764,9 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
       }
       drawKamp(showP ? S.quote : null, n);
       $("next1").classList.add("wabtn");
-      if (n && available) $("next1").innerHTML = WA_SVG + "<span>WhatsApp'tan rezervasyon yap</span>";
+      if (n && available) $("next1").innerHTML = WA_SVG + (S.qbel ? "<span>WhatsApp'tan fiyat sor</span>" : "<span>WhatsApp'tan rezervasyon yap</span>");
       else if (n && split) $("next1").innerHTML = WA_SVG + "<span>WhatsApp'tan müsaitlik sor</span>";
-      $("noteTxt").textContent = n && split ? "Mesajınız hazır yazılır; Gönder'e basmanız yeterli." : n && available ? "Seçtiğiniz tarihler ve fiyat WhatsApp mesajınıza hazır yazılır; Gönder'e basmanız yeterli. Kapora ödendiğinde rezervasyonunuz kesinleşir." :
+      $("noteTxt").textContent = n && (split || (available && S.qbel)) ? "Mesajınız hazır yazılır; Gönder'e basmanız yeterli." : n && available ? "Seçtiğiniz tarihler ve fiyat WhatsApp mesajınıza hazır yazılır; Gönder'e basmanız yeterli. Kapora ödendiğinde rezervasyonunuz kesinleşir." :
         "Müsait günleri ve gecelik fiyatları takvimde görebilirsiniz. Tarihlerinizi seçin, rezervasyonu WhatsApp'tan tamamlayalım.";
     }
     $("stayChanged").classList.toggle("hidden", S.step !== 2 || available);
@@ -859,6 +872,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
   $("send").onclick = send;
 
   if (WA_MODE) { var sl = $("sumline"); $("next1").parentNode.insertBefore(sl, $("next1")); }   // fiyat düğmenin üstünde
+  if (!WA_MODE) $("sendikaBox").classList.add("hidden");
   loadPrices();
   loadBgDays();
   load().catch(function (e) {
