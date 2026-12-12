@@ -566,7 +566,7 @@ footer .sp{flex:1}
   try { hist = JSON.parse(sessionStorage.getItem(KEY) || '[]') || []; } catch (e) { hist = []; }
   function save(){ try { sessionStorage.setItem(KEY, JSON.stringify(hist.slice(-30))); } catch (e) {} }
   function esc(x){ return x.replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-  function link(x){ return esc(x).replace(/(support@haikoapp\.com)/g, '<a href="mailto:$1">$1</a>').replace(/\b(haikoapp\.com\/[a-z.]+)/g, '<a href="https://$1">$1</a>'); }
+  function link(x){ return esc(x).replace(/(support@haikoapp\.com)/g, '<a href="mailto:$1">$1</a>').replace(/\b(haikoapp\.com\/[a-z.]*[a-z])/g, '<a href="https://$1">$1</a>'); }
   function bub(rol, metin){ var d = document.createElement('div'); d.className = 'hs-b ' + (rol === 'u' ? 'u' : 'h'); d.innerHTML = link(metin); m.appendChild(d); m.scrollTop = m.scrollHeight; return d; }
   var SORU = ['Haiko ne yapar?', 'Paketler ve fiyatlar', 'Kurulum nasıl yapılır?', 'Sizi kimler kurdu?'];
   function drawChips(){ chips.innerHTML = ''; if (hist.length > 1) return; SORU.forEach(function(q){ var b = document.createElement('button'); b.type = 'button'; b.className = 'hs-chip'; b.textContent = q; b.onclick = function(){ send(q); }; chips.appendChild(b); }); }
