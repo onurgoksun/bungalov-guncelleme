@@ -1,18 +1,18 @@
 {
- "build": 154,
- "version": "4.98",
+ "build": 155,
+ "version": "4.99",
  "notes": [
-  "Başlangıçtaki öğretici tur kaldırıldı."
+  "Yeni: Paket fiyatlar. Fiyatlar sayfasından belirli günlerde girip belirli gece kalanlara sabit toplam fiyat (örn. Aralık'ta Cuma giriş 2 gece 13.000 ₺) tanımlanabilir."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_154_windows.pck",
-  "sha256": "d64b50b2cd261afb54920d6aea685f59e93164fb646c589a464e3acde5970005",
-  "size": 6887296
+  "file": "paketler/bungalov_155_windows.pck",
+  "sha256": "43813f838c67c82c68b00b92e123ab9e5c35dd78e418c0885e16aa388eb0368d",
+  "size": 6891056
  },
  "android": {
-  "file": "paketler/bungalov_154_android.pck",
-  "sha256": "d64b50b2cd261afb54920d6aea685f59e93164fb646c589a464e3acde5970005",
-  "size": 6887296
+  "file": "paketler/bungalov_155_android.pck",
+  "sha256": "43813f838c67c82c68b00b92e123ab9e5c35dd78e418c0885e16aa388eb0368d",
+  "size": 6891056
  }
 }
