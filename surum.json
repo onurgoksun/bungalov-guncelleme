@@ -1,18 +1,18 @@
 {
- "build": 158,
- "version": "5.02",
+ "build": 159,
+ "version": "5.03",
  "notes": [
-  "Kademeli kampanya türü (ör. Sömestr: ilk gece 8.000, sonraki her gece 6.000; Cumartesi hariç). Haiko ile kampanya oluşturma bu türü de tanıyor."
+  "Takvimde kampanya ve indirim günleri yeşil gösteriliyor (bütün bungalov şeritlerinde)."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_158_windows.pck",
-  "sha256": "8f5e5e7ceb3a4b4c862df299d7b992ffee36e8a64ffaab4f6a89c180cf2759af",
-  "size": 6903712
+  "file": "paketler/bungalov_159_windows.pck",
+  "sha256": "5f1e707f602c8eacc2c295bcb2908e4b21dc309b0d2e6f4ade5770873a15baf7",
+  "size": 6904688
  },
  "android": {
-  "file": "paketler/bungalov_158_android.pck",
-  "sha256": "8f5e5e7ceb3a4b4c862df299d7b992ffee36e8a64ffaab4f6a89c180cf2759af",
-  "size": 6903712
+  "file": "paketler/bungalov_159_android.pck",
+  "sha256": "5f1e707f602c8eacc2c295bcb2908e4b21dc309b0d2e6f4ade5770873a15baf7",
+  "size": 6904688
  }
 }
