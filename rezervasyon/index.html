@@ -127,6 +127,19 @@ body.embed .hero { display: none; }
 .kvkk input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--brand); }
 .kvkk a { color: var(--brand2); }
 .back { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0 0 10px; font-weight: 500; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+/* fiyatlı takvim: her günün altında gecelik fiyat */
+body.fiyatli .day { aspect-ratio: auto; max-height: none; height: 54px; flex-direction: column; gap: 1px; }
+body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
+.day .p { font-size: 10px; line-height: 1; color: var(--ink2); letter-spacing: -.01em; white-space: nowrap; }
+.day.full .p, .day.past .p, .day.off .p { visibility: hidden; }
+.day.ci .p, .day.co .p { font-weight: 600; color: var(--ink); }
+.price { margin-top: 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.price .t { font-size: 13px; color: var(--ink2); }
+.price .v { font-family: var(--serif); font-size: 26px; }
+.price .s { font-size: 12.5px; color: var(--ink2); margin-top: 2px; }
+.primary.wabtn { background: #1fa855; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.primary.wabtn:hover:not(:disabled) { background: #178a45; }
+.primary.wabtn svg { width: 20px; height: 20px; flex: none; }
 .wa { display: inline-flex; align-items: center; gap: 8px; color: var(--brand2); font-weight: 500; text-decoration: none; }
 .mini { margin-top: 18px; font-size: 13px; color: var(--ink2); }
 
@@ -200,9 +213,10 @@ body.embed .hero { display: none; }
               <div class="step"><button type="button" id="uMinus" aria-label="Azalt">−</button><span id="uVal">1</span><button type="button" id="uPlus" aria-label="Artır">+</button></div></div>
           </div>
           <button class="primary" id="next1" disabled>Tarih seçin</button>
-          <div class="sumline hidden" id="sumline" role="status"><b id="nightsTxt"></b><div class="av" id="availTxt"></div></div>
+          <div class="sumline hidden" id="sumline" role="status"><b id="nightsTxt"></b><div class="av" id="availTxt"></div>
+            <div class="price hidden" id="priceBox"><div><div class="t">Toplam fiyat</div><div class="s" id="priceSub"></div></div><div class="v" id="priceTxt"></div></div></div>
           <p class="note hidden" id="verify"><a class="wa" href="https://wa.me/905327222545" target="_blank" rel="noopener">WhatsApp’tan müsaitlik teyidi iste</a></p>
-          <div class="note">Henüz ödeme alınmaz. Talebiniz bize iletilir, sizi arayarak rezervasyonu kesinleştiririz.</div>
+          <div class="note" id="noteTxt">Henüz ödeme alınmaz. Talebiniz bize iletilir, sizi arayarak rezervasyonu kesinleştiririz.</div>
           <div class="callus"><span>Dilerseniz bizi arayın</span><a href="tel:+905327222545" target="_top" aria-label="Bizi arayın: +90 532 722 25 45"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>+90 532 722 25 45</a></div>
         </div>
 
@@ -270,6 +284,52 @@ body.embed .hero { display: none; }
   if (Q.get("embed") === "1" || window.self !== window.top) document.body.classList.add("embed");
 
   var $ = function (id) { return document.getElementById(id); };
+  // WhatsApp ile rezervasyon: müsait günler ve uygulamadaki fiyatlar görünür; seçilen tarihler ve fiyat
+  // hazır mesajla tesisin WhatsApp'ına gider, misafir yalnız Gönder'e basar, kapora orada konuşulur.
+  var WA_NO = SLUG === "labella" ? "905327222545" : "";
+  var WA_MODE = !!WA_NO && Q.get("form") !== "1";
+  var ODEME = API + "/functions/v1/odeme";
+  var GUNLUK = {};
+  var WA_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1.1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
+  function tl(v) { return Math.round(v).toLocaleString("tr-TR") + " ₺"; }
+  function odeme(body) {
+    return fetch(ODEME, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+  function loadPrices() {
+    if (!WA_MODE) return;
+    odeme({ action: "gunluk", slug: SLUG, days: 400 }).then(function (j) {
+      if (j && j.fiyat && typeof j.fiyat === "object") { GUNLUK = j.fiyat; document.body.classList.add("fiyatli"); if (S.step !== 3) draw(); }
+    }).catch(function () {});
+  }
+  var qKey = "", qSeq = 0;
+  function quote() {
+    var key = S.ci + "|" + S.co + "|" + S.units;
+    if (!WA_MODE || !S.ci || !S.co || key === qKey) return;
+    qKey = key; S.quote = null; var my = ++qSeq;
+    odeme({ action: "quote", slug: SLUG, ci: S.ci, co: S.co, units: S.units }).then(function (j) {
+      if (my !== qSeq) return;
+      S.quote = j && Number(j.total) > 0 && !j.full ? j : null;
+      drawForm();
+    }).catch(function () { if (my === qSeq) { S.quote = null; drawForm(); } });
+  }
+  function waText() {
+    var n = diff(S.ci, S.co);
+    var t = "Merhaba Labella Bungalov,\nWeb sitenizden rezervasyon yapmak istiyorum.\n" +
+      "Giriş: " + pretty(S.ci) + "\nÇıkış: " + pretty(S.co) + " (" + n + " gece)\n" +
+      S.guests + " kişi" + (S.units > 1 ? ", " + S.units + " bungalov" : "") + "\n" +
+      (S.quote ? "Sitedeki toplam fiyat: " + tl(S.quote.total) + "\n" : "") +
+      "Kapora ödemek istiyorum.";
+    return t;
+  }
+  function openWa() {
+    if (!canContinue(stayBounds(S.ci, S.co))) return;
+    var url = "https://wa.me/" + WA_NO + "?text=" + encodeURIComponent(waText());
+    var w = null;
+    try { w = window.open(url, "_blank", "noopener"); } catch (e) {}
+    if (!w) { try { window.top.location.href = url; } catch (e) { location.href = url; } }
+    try { window.parent && window.parent.postMessage({ labella: "whatsapp-rezervasyon" }, "*"); } catch (e) {}
+  }
   var S = { free: {}, total: 0, today: null, view: null, ci: null, co: null, guests: 2, units: 1, sending: false, step: 1, gopen: false };
 
   // ---- tarih yardımcıları (yerel saat, "YYYY-MM-DD")
@@ -368,7 +428,7 @@ body.embed .hero { display: none; }
           lbl = "çıkış günü seçilebilir";
         }
       }
-      bt.innerHTML = '<span class="n">' + dd + "</span>";
+      bt.innerHTML = '<span class="n">' + dd + "</span>" + (WA_MODE && GUNLUK[ds] ? '<span class="p">' + Math.round(GUNLUK[ds]).toLocaleString("tr-TR") + "</span>" : "");
       bt.setAttribute("aria-label", pretty(ds) + (lbl ? ", " + lbl : ""));
       g.appendChild(bt);
     }
@@ -451,6 +511,21 @@ body.embed .hero { display: none; }
     }
     $("next1").disabled = !available;
     $("next1").textContent = n ? "Devam et" : (S.ci ? "Çıkış tarihini seçin" : "Tarih seçin");
+    if (WA_MODE) {
+      if (n && available) quote();
+      // kaç bungalovun boş olduğu ticari bilgi: WhatsApp modunda yalnız "müsait" denir
+      if (n && available) $("availTxt").textContent = "Seçtiğiniz tarihler müsait.";
+      var showP = !!(n && available && S.quote && S.quote.total > 0);
+      $("priceBox").classList.toggle("hidden", !showP);
+      if (showP) {
+        $("priceTxt").textContent = tl(S.quote.total);
+        $("priceSub").textContent = n + " gece" + (S.units > 1 ? " · " + S.units + " bungalov" : "");
+      }
+      $("next1").classList.add("wabtn");
+      if (n && available) $("next1").innerHTML = WA_SVG + "<span>WhatsApp'tan rezervasyon yap</span>";
+      $("noteTxt").textContent = n && available ? "Seçtiğiniz tarihler ve fiyat WhatsApp mesajınıza hazır yazılır; Gönder'e basmanız yeterli. Kapora ödendiğinde rezervasyonunuz kesinleşir." :
+        "Müsait günleri ve gecelik fiyatları takvimde görebilirsiniz. Tarihlerinizi seçin, rezervasyonu WhatsApp'tan tamamlayalım.";
+    }
     $("stayChanged").classList.toggle("hidden", S.step !== 2 || available);
 
     $("s2Dates").textContent = S.ci && S.co ? (short(S.ci) + " – " + short(S.co) + " · " + n + " gece") : "";
@@ -536,12 +611,14 @@ body.embed .hero { display: none; }
   $("gPlus").onclick = function () { S.guests = Math.min(S.units * 5, S.guests + 1); drawForm(); };
   $("uMinus").onclick = function () { S.units = Math.max(1, S.units - 1); draw(); };
   $("uPlus").onclick = function () { if (S.units < S.total) { S.units++; draw(); } };
-  $("next1").onclick = function () { if (canContinue(stayBounds(S.ci, S.co))) { S.step = 2; S.gopen = false; drawForm(); postHeight(); setTimeout(function () { try { $("name").focus({ preventScroll: true }); } catch (e) {} }, 50); } };
+  $("next1").onclick = function () { if (WA_MODE) { openWa(); return; } if (canContinue(stayBounds(S.ci, S.co))) { S.step = 2; S.gopen = false; drawForm(); postHeight(); setTimeout(function () { try { $("name").focus({ preventScroll: true }); } catch (e) {} }, 50); } };
   $("back").onclick = function () { S.step = 1; drawForm(); postHeight(); };
   ["name", "phone", "note"].forEach(function (id) { $(id).addEventListener("input", drawForm); });
   $("kvkk").addEventListener("change", drawForm);
   $("send").onclick = send;
 
+  if (WA_MODE) { var sl = $("sumline"); $("next1").parentNode.insertBefore(sl, $("next1")); }   // fiyat düğmenin üstünde
+  loadPrices();
   load().catch(function (e) {
     if (/kapalı/i.test(e.message || "")) {
       $("app").classList.add("hidden");
