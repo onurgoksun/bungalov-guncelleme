@@ -1,18 +1,18 @@
 {
- "build": 152,
- "version": "4.96",
+ "build": 153,
+ "version": "4.97",
  "notes": [
-  "Telefon ayarlarında uygulama için kamera alanında tam ekran seçilirse, menü kameranın yanından başlar."
+  "Bilgisayarda Haiko sayfasındaki 'Haiko'yu dene' ve 'Ayarlar' düğmeleri aşağı doğru uzuyordu; düzeltildi."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_152_windows.pck",
-  "sha256": "aa887385b2cbf6271b52d2594fbbbfcbe74d0572ebfe0a0dce76db790348a743",
-  "size": 6887328
+  "file": "paketler/bungalov_153_windows.pck",
+  "sha256": "e0d4f0d411bddce66d3648d5368292232e02f2e2a387808cfa7f73846bedcd74",
+  "size": 6887360
  },
  "android": {
-  "file": "paketler/bungalov_152_android.pck",
-  "sha256": "aa887385b2cbf6271b52d2594fbbbfcbe74d0572ebfe0a0dce76db790348a743",
-  "size": 6887328
+  "file": "paketler/bungalov_153_android.pck",
+  "sha256": "e0d4f0d411bddce66d3648d5368292232e02f2e2a387808cfa7f73846bedcd74",
+  "size": 6887360
  }
 }
