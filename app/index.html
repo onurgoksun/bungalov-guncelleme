@@ -115,6 +115,64 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
+		<!-- iPhone/iPad: "Ana ekrana ekle" rehberi (haikoapp.com'daki düğmeden ?ekle=1 ile gelinir) -->
+		<style>
+#ekle-rehber{position:fixed;inset:0;z-index:1000;display:none;background:rgba(10,12,20,.45);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);font:400 16px/1.45 -apple-system,"SF Pro Text",Inter,sans-serif;color:#1c1b22}
+#ekle-rehber.on{display:block}
+#ekle-rehber .kart{position:absolute;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:440px;margin:0 auto;background:rgba(255,255,255,.94);border-radius:26px;padding:20px 20px 16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+#ekle-rehber.ust .kart{bottom:auto;top:calc(70px + env(safe-area-inset-top));right:12px;left:auto;width:min(92vw,400px)}
+#ekle-rehber h2{margin:0 0 4px;font-size:20px;font-weight:700;letter-spacing:-.01em}
+#ekle-rehber .alt{color:#5b5f6b;font-size:14.5px;margin:0 0 14px}
+#ekle-rehber ol{list-style:none;margin:0;padding:0}
+#ekle-rehber li{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid rgba(0,0,0,.07)}
+#ekle-rehber li b{font-weight:600}
+#ekle-rehber .n{flex:none;width:26px;height:26px;border-radius:50%;background:#e8590c;color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+#ekle-rehber .ic{display:inline-block;width:20px;height:20px;vertical-align:-4px;background:#0a84ff;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+#ekle-rehber .kapat{margin-top:12px;width:100%;height:46px;border:0;border-radius:999px;background:#eef0f4;font:600 16px -apple-system,Inter,sans-serif;color:#1c1b22}
+#ekle-rehber .ok{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));width:44px;height:58px;margin-left:-22px;animation:zipla 1.1s ease-in-out infinite}
+#ekle-rehber.ust .ok{bottom:auto;top:calc(8px + env(safe-area-inset-top));left:auto;right:64px;transform:rotate(180deg);animation:zipla2 1.1s ease-in-out infinite}
+#ekle-rehber.okyok .ok{display:none}
+#ekle-rehber .ok svg{width:100%;height:100%}
+@keyframes zipla{50%{transform:translateY(8px)}}
+@keyframes zipla2{0%,100%{transform:rotate(180deg)}50%{transform:rotate(180deg) translateY(8px)}}
+@media (prefers-reduced-motion:reduce){#ekle-rehber .ok{animation:none}}
+		</style>
+		<div id="ekle-rehber" role="dialog" aria-modal="true" aria-labelledby="ekle-baslik">
+			<div class="kart">
+				<h2 id="ekle-baslik">Haiko'yu ana ekrana ekleyin</h2>
+				<p class="alt">Üç dokunuş. Sonra Haiko kendi simgesiyle, uygulama gibi açılır.</p>
+				<ol>
+					<li><span class="n">1</span><span id="ekle-adim1">Alttaki <b>Paylaş</b> <span class="ic" style="--m:url(../assets/ic_share.svg)"></span> simgesine dokunun. Görmüyorsanız önce <b>•••</b> simgesine dokunun.</span></li>
+					<li><span class="n">2</span><span>Listeyi kaydırıp <b>Ana Ekrana Ekle</b> <span class="ic" style="--m:url(../assets/ic_plus_app.svg)"></span> seçeneğine dokunun.</span></li>
+					<li><span class="n">3</span><span>Sağ üstteki <b>Ekle</b>'ye dokunun.</span></li>
+				</ol>
+				<button class="kapat" type="button">Tamam</button>
+			</div>
+			<div class="ok" aria-hidden="true"><svg viewBox="0 0 44 58"><path d="M22 4v44M8 34l14 16 14-16" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+		</div>
+		<script>
+(function(){
+	var ua = navigator.userAgent;
+	var ipad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+	var ios = ipad || /iPhone|iPod/.test(ua);
+	var acik = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+	if (!/[?&]ekle=1/.test(location.search)) return;
+	// ana ekrana eklenen adres temiz kalsın
+	try { history.replaceState(null, '', location.pathname); } catch (e) {}
+	if (!ios || acik) return;
+	var r = document.getElementById('ekle-rehber');
+	var baska = /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);  // iPhone'da Chrome vb.: Paylaş simgesi adres çubuğunda
+	if (ipad || baska) {
+		r.classList.add('ust');
+		document.getElementById('ekle-adim1').innerHTML = 'Üstteki <b>Paylaş</b> <span class="ic" style="--m:url(../assets/ic_share.svg)"></span> simgesine dokunun' + (baska ? ' (adres çubuğunun yanında).' : '.');
+		if (baska) r.classList.add('okyok');
+	}
+	r.classList.add('on');
+	function kapat(){ r.classList.remove('on'); }
+	r.querySelector('.kapat').addEventListener('click', kapat);
+	r.addEventListener('click', function(e){ if (e.target === r) kapat(); });
+})();
+		</script>
 		<script src="index.js"></script>
 		<script>
 const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.wasm":43699190,"index.pck":6887328,"index_152.pck":6887328},"focusCanvas":true,"gdextensionLibs":[],"mainPack":"index_152.pck"};
