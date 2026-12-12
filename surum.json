@@ -1,18 +1,18 @@
 {
- "build": 153,
- "version": "4.97",
+ "build": 154,
+ "version": "4.98",
  "notes": [
-  "Bilgisayarda Haiko sayfasındaki 'Haiko'yu dene' ve 'Ayarlar' düğmeleri aşağı doğru uzuyordu; düzeltildi."
+  "Başlangıçtaki öğretici tur kaldırıldı."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_153_windows.pck",
-  "sha256": "e0d4f0d411bddce66d3648d5368292232e02f2e2a387808cfa7f73846bedcd74",
-  "size": 6887360
+  "file": "paketler/bungalov_154_windows.pck",
+  "sha256": "d64b50b2cd261afb54920d6aea685f59e93164fb646c589a464e3acde5970005",
+  "size": 6887296
  },
  "android": {
-  "file": "paketler/bungalov_153_android.pck",
-  "sha256": "e0d4f0d411bddce66d3648d5368292232e02f2e2a387808cfa7f73846bedcd74",
-  "size": 6887360
+  "file": "paketler/bungalov_154_android.pck",
+  "sha256": "d64b50b2cd261afb54920d6aea685f59e93164fb646c589a464e3acde5970005",
+  "size": 6887296
  }
 }
