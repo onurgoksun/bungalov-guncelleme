@@ -133,6 +133,14 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
 .day .p { font-size: 10px; line-height: 1; color: var(--ink2); letter-spacing: -.01em; white-space: nowrap; }
 .day.full .p, .day.past .p, .day.off .p { visibility: hidden; }
 .day.ci .p, .day.co .p { font-weight: 600; color: var(--ink); }
+/* her günün altında bungalov noktaları: yeşil boş, gri dolu (soldan sağa Bungalov 1, 2, …) */
+body.fiyatli.bgli .day { height: 62px; }
+.day .bd { display: flex; gap: 2px; height: 5px; margin-top: 1px; }
+.day .bd i { width: 5px; height: 5px; border-radius: 50%; background: #2f9e5b; }
+.day .bd i.x { background: #d6cfc4; }
+.day.past .bd { visibility: hidden; }
+.cal-ft .lg .dt { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2f9e5b; margin: 0 4px 0 8px; vertical-align: 0; }
+.cal-ft .lg .dt.x { background: #d6cfc4; }
 .price { margin-top: 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .price .t { font-size: 13px; color: var(--ink2); }
 .price .v { font-family: var(--serif); font-size: 26px; }
@@ -202,7 +210,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
       </div>
       <div id="cal" class="months"><div class="skel"></div></div>
       <div class="cal-ft">
-        <div class="lg"><s>Üstü çizili</s> günler dolu</div>
+        <div class="lg" id="lgTxt"><s>Üstü çizili</s> günler dolu</div>
         <button class="linkbtn" id="clear" disabled>Tarihleri temizle</button>
       </div>
       <div class="err" id="err" role="alert"></div>
@@ -227,6 +235,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
             <div class="row"><div><div class="t">Bungalov sayısı</div><div class="s" id="uHint">Aynı tarihlerde birden fazla</div></div>
               <div class="step"><button type="button" id="uMinus" aria-label="Azalt">−</button><span id="uVal">1</span><button type="button" id="uPlus" aria-label="Artır">+</button></div></div>
           </div>
+          <div class="bglist hidden" id="gunList"></div>
           <button class="primary" id="next1" disabled>Tarih seçin</button>
           <div class="sumline hidden" id="sumline" role="status"><b id="nightsTxt"></b><div class="av" id="availTxt"></div>
             <div class="bglist hidden" id="bgList"></div>
@@ -317,6 +326,33 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
     odeme({ action: "gunluk", slug: SLUG, days: 400 }).then(function (j) {
       if (j && j.fiyat && typeof j.fiyat === "object") { GUNLUK = j.fiyat; document.body.classList.add("fiyatli"); if (S.step !== 3) draw(); }
     }).catch(function () {});
+  }
+  // Gün gün hangi bungalov boş (misafir bilgisi yok)
+  var BGD = null, BGS = [];
+  function loadBgDays() {
+    if (!WA_MODE) return;
+    rpc("public_bungalow_days", { p_slug: SLUG, p_from: null, p_days: 400 }).then(function (j) {
+      if (!j || !j.days || !Array.isArray(j.bungalows) || !j.bungalows.length) return;
+      BGD = j.days; BGS = j.bungalows;
+      document.body.classList.add("bgli");
+      var ad1 = BGS[0].ad, adN = BGS[BGS.length - 1].ad;
+      $("lgTxt").innerHTML = "<s>Üstü çizili</s> günler dolu. Noktalar soldan sağa " + esc(ad1) + (BGS.length > 1 ? "–" + esc(adN).replace(/^\D+/, "") : "") +
+        ':<span class="dt"></span>boş<span class="dt x"></span>dolu';
+      if (S.step !== 3) draw();
+    }).catch(function () {});
+  }
+  function esc(t) { return String(t).replace(/[<>&"]/g, ""); }
+  function drawGunList() {
+    var box = $("gunList");
+    if (!WA_MODE || !BGD || !S.ci || S.co || !BGD[S.ci]) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    var bos = BGD[S.ci];
+    var html = '<div class="h">' + short(S.ci) + " gecesi</div>";
+    BGS.forEach(function (b) {
+      var ok = bos.indexOf(b.id) >= 0;
+      html += '<div class="bg ' + (ok ? "bos" : "dolu") + '"><span class="ad">' + esc(b.ad) + '</span><span class="st">' + (ok ? "Boş" : "Dolu") + "</span></div>";
+    });
+    html += '<div class="ip">Şimdi çıkış gününe dokunun; tüm konaklamanız için boş bungalovları gösterelim.</div>';
+    box.innerHTML = html; box.classList.remove("hidden");
   }
   var qKey = "", qSeq = 0;
   function quote() {
@@ -488,7 +524,15 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
           lbl = "çıkış günü seçilebilir";
         }
       }
-      bt.innerHTML = '<span class="n">' + dd + "</span>" + (WA_MODE && GUNLUK[ds] ? '<span class="p">' + Math.round(GUNLUK[ds]).toLocaleString("tr-TR") + "</span>" : "");
+      var dots = "";
+      if (BGD && BGD[ds]) {
+        dots = '<span class="bd" aria-hidden="true">';
+        BGS.forEach(function (b) { dots += BGD[ds].indexOf(b.id) >= 0 ? "<i></i>" : '<i class="x"></i>'; });
+        dots += "</span>";
+        var nb = BGD[ds].length;
+        if (ds >= S.today) lbl = (lbl ? lbl + ", " : "") + (nb ? nb + " bungalov boş" : "tüm bungalovlar dolu");
+      }
+      bt.innerHTML = '<span class="n">' + dd + "</span>" + (WA_MODE && GUNLUK[ds] ? '<span class="p">' + Math.round(GUNLUK[ds]).toLocaleString("tr-TR") + "</span>" : "") + dots;
       bt.setAttribute("aria-label", pretty(ds) + (lbl ? ", " + lbl : ""));
       g.appendChild(bt);
     }
@@ -587,6 +631,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
       if (n && available) quote();
       if (n) loadBungalows(); else { bKey = ""; S.bgs = null; S.bsel = null; }
       drawBungalows();
+      drawGunList();
       // kaç bungalovun boş olduğu ticari bilgi: WhatsApp modunda yalnız "müsait" denir
       if (n && available) $("availTxt").textContent = "Seçtiğiniz tarihler müsait.";
       var showP = !!(n && available && S.quote && S.quote.total > 0);
@@ -700,6 +745,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
 
   if (WA_MODE) { var sl = $("sumline"); $("next1").parentNode.insertBefore(sl, $("next1")); }   // fiyat düğmenin üstünde
   loadPrices();
+  loadBgDays();
   load().catch(function (e) {
     if (/kapalı/i.test(e.message || "")) {
       $("app").classList.add("hidden");
