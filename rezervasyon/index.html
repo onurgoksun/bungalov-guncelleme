@@ -167,10 +167,28 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
 .glg { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 13px; color: var(--ink2); margin-top: 12px; }
 .glg .k { display: inline-block; width: 22px; height: 12px; border-radius: 999px; vertical-align: -1px; margin-right: 6px; }
 @media (max-width: 640px) { .gantt { --nw: 86px; --cw: 48px; } .gt .gn { padding: 0 8px; font-size: 13px; } }
+/* kampanya/indirim günleri: yeşil */
+.day.kamp:not(.ci):not(.co):not(.full) .n { background: #dff3e7; color: #15603a; }
+.day.kamp .p { color: #1d7a3e; font-weight: 600; }
+.gt .gh.kp { background: #e3f5ea; box-shadow: inset 0 -3px 0 #1f9d55; }
+.gt .gh.kp .pr { color: #1d7a3e; font-weight: 600; }
+.gt .gc.kp { background: rgba(31,157,85,.11); }
+.gt .gc.rg { background: #ead9bf; }
+.gt .gc.rg.kp { background: #bfe3cc; }
+.cal-ft .lg .kk { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: #dff3e7; border: 1px solid #9fd8b4; vertical-align: -2px; margin: 0 5px 0 10px; }
 .price { margin-top: 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .price .t { font-size: 13px; color: var(--ink2); }
 .price .v { font-family: var(--serif); font-size: 26px; }
 .price .s { font-size: 12.5px; color: var(--ink2); margin-top: 2px; }
+/* kampanya ve indirim açıklaması, bir gece daha kalma önerisi */
+.kamp { margin-top: 10px; font-size: 13.5px; line-height: 1.45; color: var(--ink2); }
+.kamp .tag { display: inline-block; background: #e6f4ea; color: #1d7a3e; font-weight: 600; font-size: 12.5px; padding: 3px 10px; border-radius: 999px; margin-bottom: 6px; }
+.kamp s { color: var(--ink3); }
+.kamp .ind { color: #1d7a3e; font-weight: 600; }
+.kamp .uz { display: block; width: 100%; margin-top: 10px; padding: 11px 12px; border: 1.5px dashed #7cc49a; background: #f3faf5; border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }
+.kamp .uz b, .kamp .ind, .kamp .tag { font-family: inherit; font-size: inherit; line-height: inherit; }
+.kamp .uz b { color: #1d7a3e; font-weight: 700; }
+.kamp .tag { font-size: 12.5px; }
 /* seçilen tarihlerde bungalovların durumu */
 .bglist { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
 .bglist .h { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); margin-bottom: 8px; }
@@ -266,7 +284,8 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
           <button class="primary" id="next1" disabled>Tarih seçin</button>
           <div class="sumline hidden" id="sumline" role="status"><b id="nightsTxt"></b><div class="av" id="availTxt"></div>
             <div class="bglist hidden" id="bgList"></div>
-            <div class="price hidden" id="priceBox"><div><div class="t">Toplam fiyat</div><div class="s" id="priceSub"></div></div><div class="v" id="priceTxt"></div></div></div>
+            <div class="price hidden" id="priceBox"><div><div class="t">Toplam fiyat</div><div class="s" id="priceSub"></div></div><div class="v" id="priceTxt"></div></div>
+            <div class="kamp hidden" id="kampBox"></div></div>
           <p class="note hidden" id="verify"><a class="wa" href="https://wa.me/905327222545" target="_blank" rel="noopener">WhatsApp’tan müsaitlik teyidi iste</a></p>
           <div class="note" id="noteTxt">Henüz ödeme alınmaz. Talebiniz bize iletilir, sizi arayarak rezervasyonu kesinleştiririz.</div>
           <div class="callus"><span>Dilerseniz bizi arayın</span><a href="tel:+905327222545" target="_top" aria-label="Bizi arayın: +90 532 722 25 45"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>+90 532 722 25 45</a></div>
@@ -341,7 +360,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
   var WA_NO = SLUG === "labella" ? "905327222545" : "";
   var WA_MODE = !!WA_NO && Q.get("form") !== "1";
   var ODEME = API + "/functions/v1/odeme";
-  var GUNLUK = {};
+  var GUNLUK = {}, KAMP = {};
   var WA_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1.1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
   function tl(v) { return Math.round(v).toLocaleString("tr-TR") + " ₺"; }
   function odeme(body) {
@@ -351,6 +370,8 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
   function loadPrices() {
     if (!WA_MODE) return;
     odeme({ action: "gunluk", slug: SLUG, days: 400 }).then(function (j) {
+      if (j && j.kamp && typeof j.kamp === "object") KAMP = j.kamp;
+      if (Object.keys(KAMP).length) $("lgTxt").innerHTML = '<s>Üstü çizili</s> günler dolu<span class="kk"></span>Kampanyalı günler';
       if (j && j.fiyat && typeof j.fiyat === "object") { GUNLUK = j.fiyat; document.body.classList.add("fiyatli"); if (S.step !== 3) draw(); }
     }).catch(function () {});
   }
@@ -378,14 +399,14 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
     days.forEach(function (ds, k) {
       var d = parse(ds), we = d.getDay() === 6 || d.getDay() === 0;
       var top = d.getDate() === 1 || k === 0 ? AYLAR[d.getMonth()].slice(0, 3) : GUN3[d.getDay()];
-      h += '<div class="gh' + (we ? " we" : "") + (ds === S.today ? " td" : "") + '"><span>' + top + "</span><b>" + d.getDate() + "</b>" +
+      h += '<div class="gh' + (we ? " we" : "") + (ds === S.today ? " td" : "") + (KAMP[ds] ? " kp" : "") + '"' + (KAMP[ds] ? ' title="' + esc(KAMP[ds]) + ' kampanyası"' : "") + '><span>' + top + "</span><b>" + d.getDate() + "</b>" +
         (GUNLUK[ds] ? '<span class="pr">' + Math.round(GUNLUK[ds]).toLocaleString("tr-TR") + "</span>" : "") + "</div>";
     });
     BGS.forEach(function (b) {
       h += '<div class="gn">' + esc(b.ad) + "</div>";
       days.forEach(function (ds, k) {
         var d = parse(ds), we = d.getDay() === 6 || d.getDay() === 0, free = isFree(ds, b.id);
-        var cls = "gc " + (free ? "bos" : "dolu") + (we ? " we" : "") + (ds === S.today ? " tdc" : "");
+        var cls = "gc " + (free ? "bos" : "dolu") + (we ? " we" : "") + (ds === S.today ? " tdc" : "") + (KAMP[ds] ? " kp" : "");
         var inner = "";
         if (!free) {
           var pf = k > 0 && !isFree(days[k - 1], b.id), nf = k < days.length - 1 && !isFree(days[k + 1], b.id);
@@ -401,11 +422,11 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
     });
     h += "</div></div>";
     h += '<div class="glg"><span><span class="k" style="background:#d9cfc1"></span>Dolu</span><span><span class="k" style="background:#fff;border:1px solid var(--line2)"></span>Boş</span>' +
-      '<span><span class="k" style="background:var(--dark)"></span>Seçiminiz</span><span>Boş bir geceye dokunun, sonra son gecenize dokunun.</span></div>';
+      '<span><span class="k" style="background:var(--dark)"></span>Seçiminiz</span>' + (Object.keys(KAMP).length ? '<span><span class="k" style="background:#dff3e7;border:1px solid #9fd8b4"></span>Kampanyalı gün</span>' : "") + '<span>Boş bir geceye dokunun, sonra son gecenize dokunun.</span></div>';
     box.innerHTML = h;
     var sc = box.querySelector(".gsc");
     if (sl !== null) sc.scrollLeft = sl;
-    else if (S.ci) { var c = sc.querySelector('.gc[data-d="' + S.ci + '"]'); if (c) sc.scrollLeft = Math.max(0, c.offsetLeft - 140); }
+    else if (S.ci) { var c = sc.querySelector('.gc[data-d="' + S.ci + '"]'); if (c) { var nwd = (sc.querySelector(".gn") || {}).offsetWidth || 100; sc.scrollLeft = Math.max(0, c.offsetLeft - nwd - c.offsetWidth); } }
   }
   function gPick(ds, id) {
     $("err").textContent = "";
@@ -460,6 +481,29 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
       "Bu tarihlerin tamamında boş bungalov yok.") + "</div>";
     box.innerHTML = html;
     postHeight();
+  }
+  // Kampanya/indirim açıklaması: normal fiyat üstü çizili, indirim tutarı; kademeli kampanyada bir gece daha kalma önerisi
+  function drawKamp(q, n) {
+    var box = $("kampBox");
+    if (!q || !q.nights || !q.nights.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    var normal = 0, adlar = [], streak = 0;
+    q.nights.forEach(function (x) { normal += Number(x.list) || 0; if (x.camp && adlar.indexOf(x.camp) < 0) adlar.push(x.camp); streak += Number(x.streak) || 0; });
+    var fark = Math.round(normal - q.total);
+    var h = "";
+    if (fark > 0) {
+      var neden = adlar.length ? adlar.join(" ve ") + " kampanyası" : "";
+      if (streak > 0) neden = (neden ? neden + " ve " : "") + "ardışık gece indirimi";
+      h += (adlar.length ? '<span class="tag">' + esc(adlar.join(" · ")) + " kampanyası</span><br>" : "") +
+        "Normal fiyat <s>" + tl(normal) + "</s> · " + esc(neden || "İndirim") + ' ile <span class="ind">' + tl(fark) + " indirim</span>";
+    }
+    if (q.uzat && q.uzat.co && q.uzat.ekstra > 0) {
+      h += '<button type="button" class="uz" id="uzatBtn" data-co="' + q.uzat.co + '">Bir gece daha kalın: <b>' + (n + 1) + " gece " + tl(q.uzat.total) +
+        "</b>, ekstra <b>" + tl(q.uzat.ekstra) + " indirim</b> kazanın</button>";
+    }
+    box.innerHTML = h;
+    box.classList.toggle("hidden", !h);
+    var ub = $("uzatBtn");
+    if (ub) ub.onclick = function () { S.co = ub.dataset.co; S.step = 1; draw(); };
   }
   function waText() {
     var n = diff(S.ci, S.co);
@@ -577,6 +621,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
       else if (f <= 0) { bt.classList.add("full"); lbl = "dolu"; }
       else if (f < S.units && !(S.ci && !S.co)) { bt.classList.add("full"); lbl = "yeterli bungalov yok"; }
       if (ds === S.today) bt.classList.add("today");
+      if (KAMP[ds] && ds >= S.today) { bt.classList.add("kamp"); lbl = (lbl ? lbl + ", " : "") + KAMP[ds] + " kampanyası"; }
       if (S.ci && ds === S.ci) { bt.classList.add("ci"); if (S.co) bt.classList.add("rng"); }
       else if (S.co && ds === S.co) { bt.classList.add("co", "rng"); }
       else if (S.ci && S.co && ds > S.ci && ds < S.co) bt.classList.add("inr");
@@ -704,6 +749,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
         $("priceTxt").textContent = tl(S.quote.total);
         $("priceSub").textContent = n + " gece" + (S.units > 1 ? " · " + S.units + " bungalov" : "");
       }
+      drawKamp(showP ? S.quote : null, n);
       $("next1").classList.add("wabtn");
       if (n && available) $("next1").innerHTML = WA_SVG + "<span>WhatsApp'tan rezervasyon yap</span>";
       else if (n && split) $("next1").innerHTML = WA_SVG + "<span>WhatsApp'tan müsaitlik sor</span>";
