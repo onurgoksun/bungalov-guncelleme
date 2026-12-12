@@ -1,18 +1,18 @@
 {
- "build": 160,
- "version": "5.04",
+ "build": 161,
+ "version": "5.05",
  "notes": [
-  "Fiyatlar: 'Fiyatlar hangi geceye kadar belli?' ayarı. Sonrası için web sitesi ve Haiko 'fiyatlarımız henüz belirlenmedi' der."
+  "Yeni: konuşmaları ve aylık gelir-gider raporunu PDF olarak indirme."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_160_windows.pck",
-  "sha256": "683c4a716af9c5079e873307887beb190d43b507cd04e6630ff23907643f7519",
-  "size": 6905584
+  "file": "paketler/bungalov_161_windows.pck",
+  "sha256": "cd00f76c44e820c306687db2a615387129fdca5715ed07c967e180b08b3114d1",
+  "size": 6971296
  },
  "android": {
-  "file": "paketler/bungalov_160_android.pck",
-  "sha256": "683c4a716af9c5079e873307887beb190d43b507cd04e6630ff23907643f7519",
-  "size": 6905584
+  "file": "paketler/bungalov_161_android.pck",
+  "sha256": "cd00f76c44e820c306687db2a615387129fdca5715ed07c967e180b08b3114d1",
+  "size": 6971296
  }
 }
