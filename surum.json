@@ -1,18 +1,18 @@
 {
- "build": 159,
- "version": "5.03",
+ "build": 160,
+ "version": "5.04",
  "notes": [
-  "Takvimde kampanya ve indirim günleri yeşil gösteriliyor (bütün bungalov şeritlerinde)."
+  "Fiyatlar: 'Fiyatlar hangi geceye kadar belli?' ayarı. Sonrası için web sitesi ve Haiko 'fiyatlarımız henüz belirlenmedi' der."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_159_windows.pck",
-  "sha256": "5f1e707f602c8eacc2c295bcb2908e4b21dc309b0d2e6f4ade5770873a15baf7",
-  "size": 6904688
+  "file": "paketler/bungalov_160_windows.pck",
+  "sha256": "683c4a716af9c5079e873307887beb190d43b507cd04e6630ff23907643f7519",
+  "size": 6905584
  },
  "android": {
-  "file": "paketler/bungalov_159_android.pck",
-  "sha256": "5f1e707f602c8eacc2c295bcb2908e4b21dc309b0d2e6f4ade5770873a15baf7",
-  "size": 6904688
+  "file": "paketler/bungalov_160_android.pck",
+  "sha256": "683c4a716af9c5079e873307887beb190d43b507cd04e6630ff23907643f7519",
+  "size": 6905584
  }
 }
