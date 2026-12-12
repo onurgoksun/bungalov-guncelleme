@@ -137,6 +137,21 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
 .price .t { font-size: 13px; color: var(--ink2); }
 .price .v { font-family: var(--serif); font-size: 26px; }
 .price .s { font-size: 12.5px; color: var(--ink2); margin-top: 2px; }
+/* seçilen tarihlerde bungalovların durumu */
+.bglist { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.bglist .h { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); margin-bottom: 8px; }
+.bg { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; margin-top: 6px; border: 1px solid var(--line); background: #fff; font: inherit; color: var(--ink); text-align: left; cursor: pointer; border-radius: 2px; }
+.bg .ad { flex: 1; font-size: 15px; }
+.bg .st { font-size: 12px; padding: 3px 9px; border-radius: 999px; }
+.bg.bos .st { background: #e6f4ea; color: #1d7a3e; }
+.bg.dolu { cursor: default; opacity: .55; background: transparent; }
+.bg.dolu .st { background: #f1ece4; color: #8c8477; }
+.bg.sec { border-color: var(--dark); box-shadow: inset 0 0 0 1px var(--dark); }
+.bg .rd { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #bdb3a4; flex: none; position: relative; }
+.bg.sec .rd { border-color: var(--dark); }
+.bg.sec .rd::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--dark); }
+.bg.dolu .rd { visibility: hidden; }
+.bglist .ip { font-size: 12.5px; color: var(--ink2); margin-top: 8px; }
 .primary.wabtn { background: #1fa855; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .primary.wabtn:hover:not(:disabled) { background: #178a45; }
 .primary.wabtn svg { width: 20px; height: 20px; flex: none; }
@@ -214,6 +229,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
           </div>
           <button class="primary" id="next1" disabled>Tarih seçin</button>
           <div class="sumline hidden" id="sumline" role="status"><b id="nightsTxt"></b><div class="av" id="availTxt"></div>
+            <div class="bglist hidden" id="bgList"></div>
             <div class="price hidden" id="priceBox"><div><div class="t">Toplam fiyat</div><div class="s" id="priceSub"></div></div><div class="v" id="priceTxt"></div></div></div>
           <p class="note hidden" id="verify"><a class="wa" href="https://wa.me/905327222545" target="_blank" rel="noopener">WhatsApp’tan müsaitlik teyidi iste</a></p>
           <div class="note" id="noteTxt">Henüz ödeme alınmaz. Talebiniz bize iletilir, sizi arayarak rezervasyonu kesinleştiririz.</div>
@@ -316,11 +332,41 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
       drawForm();
     }).catch(function () { if (my === qSeq) { S.quote = null; S.qdone = true; drawForm(); } });
   }
+  // Seçilen tarihlerde bungalov bungalov durum (misafir bilgisi yok); müşteri boş olanlardan birini seçebilir
+  var bKey = "", bSeq = 0;
+  function loadBungalows() {
+    var key = S.ci + "|" + S.co;
+    if (!WA_MODE || !S.ci || !S.co || key === bKey) return;
+    bKey = key; S.bgs = null; S.bsel = null; var my = ++bSeq;
+    odeme({ action: "bungalovlar", slug: SLUG, ci: S.ci, co: S.co }).then(function (j) {
+      if (my !== bSeq) return;
+      S.bgs = j && Array.isArray(j.bungalovlar) ? j.bungalovlar : null;
+      drawBungalows();
+    }).catch(function () { if (my === bSeq) { S.bgs = null; drawBungalows(); } });
+  }
+  function drawBungalows() {
+    var box = $("bgList");
+    var n = S.ci && S.co ? diff(S.ci, S.co) : 0;
+    if (!WA_MODE || !n || !S.bgs || !S.bgs.length) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    var bos = S.bgs.filter(function (b) { return b.bos; }).length;
+    var html = '<div class="h">Bungalovlar · ' + n + ' gece</div>';
+    S.bgs.forEach(function (b) {
+      var sec = S.bsel === b.id;
+      html += '<button type="button" class="bg ' + (b.bos ? "bos" : "dolu") + (sec ? " sec" : "") + '" data-b="' + b.id + '"' + (b.bos ? "" : " disabled") + '>' +
+        '<span class="rd"></span><span class="ad">' + String(b.ad).replace(/[<>&]/g, "") + '</span><span class="st">' + (b.bos ? "Boş" : "Dolu") + "</span></button>";
+    });
+    html += '<div class="ip">' + (bos ? (S.units > 1 ? "Boş bungalovlardan dilediklerinizi seçebilirsiniz." : "Dilerseniz boş bungalovlardan birini seçin; seçmezseniz size uygun olanı ayırırız.") :
+      "Bu tarihlerin tamamında boş bungalov yok.") + "</div>";
+    box.innerHTML = html;
+    postHeight();
+  }
   function waText() {
     var n = diff(S.ci, S.co);
     var t = "Merhaba Labella Bungalov,\nWeb sitenizden rezervasyon yapmak istiyorum.\n" +
       "Giriş: " + pretty(S.ci) + "\nÇıkış: " + pretty(S.co) + " (" + n + " gece)\n" +
       S.guests + " kişi" + (S.units > 1 ? ", " + S.units + " bungalov" : "") + "\n" +
+      (S.bsel && S.bgs ? "Tercihim: " + (S.bgs.filter(function (b) { return b.id === S.bsel; })[0] || {}).ad + "\n" : "") +
       (S.split ? "Bu tarihler için müsaitlik soruyorum (sitede her gece boş görünüyor ama aynı bungalovda kesintisiz yer çıkmadı)." :
         (S.quote ? "Sitedeki toplam fiyat: " + tl(S.quote.total) + "\n" : "") + "Kapora ödemek istiyorum.");
     return t;
@@ -539,6 +585,8 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
     $("next1").textContent = n ? "Devam et" : (S.ci ? "Çıkış tarihini seçin" : "Tarih seçin");
     if (WA_MODE) {
       if (n && available) quote();
+      if (n) loadBungalows(); else { bKey = ""; S.bgs = null; S.bsel = null; }
+      drawBungalows();
       // kaç bungalovun boş olduğu ticari bilgi: WhatsApp modunda yalnız "müsait" denir
       if (n && available) $("availTxt").textContent = "Seçtiğiniz tarihler müsait.";
       var showP = !!(n && available && S.quote && S.quote.total > 0);
@@ -606,6 +654,12 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
   window.addEventListener("resize", postHeight);
 
   // ---- olaylar
+  $("bgList").addEventListener("click", function (e) {
+    var b = e.target.closest(".bg"); if (!b || b.disabled) return;
+    var id = Number(b.dataset.b);
+    S.bsel = S.bsel === id ? null : id;
+    drawBungalows();
+  });
   $("cal").addEventListener("click", function (e) {
     var b = e.target.closest(".day"); if (!b || b.disabled || !b.dataset.d) return;
     if (b.classList.contains("full") && !b.classList.contains("co-ok")) { $("err").textContent = "Bu gün dolu. Lütfen başka bir gün seçin."; return; }
