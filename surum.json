@@ -1,18 +1,18 @@
 {
- "build": 155,
- "version": "4.99",
+ "build": 156,
+ "version": "5.00",
  "notes": [
-  "Yeni: Paket fiyatlar. Fiyatlar sayfasından belirli günlerde girip belirli gece kalanlara sabit toplam fiyat (örn. Aralık'ta Cuma giriş 2 gece 13.000 ₺) tanımlanabilir."
+  "Fiyatlar: hafta sonuna denk gelen özel gün için ayrı fiyat; kampanyalarda gün seçimi ve % / ₺ / sabit fiyat; Haiko ile yazarak ya da görselden kampanya oluşturma; sendika indirimi paketlere de uygulanır."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_155_windows.pck",
-  "sha256": "43813f838c67c82c68b00b92e123ab9e5c35dd78e418c0885e16aa388eb0368d",
-  "size": 6891056
+  "file": "paketler/bungalov_156_windows.pck",
+  "sha256": "e44cc538e62407d818efa581838ef0c80c7189ae73c64e5b626f0eced75e68f5",
+  "size": 6901104
  },
  "android": {
-  "file": "paketler/bungalov_155_android.pck",
-  "sha256": "43813f838c67c82c68b00b92e123ab9e5c35dd78e418c0885e16aa388eb0368d",
-  "size": 6891056
+  "file": "paketler/bungalov_156_android.pck",
+  "sha256": "e44cc538e62407d818efa581838ef0c80c7189ae73c64e5b626f0eced75e68f5",
+  "size": 6901104
  }
 }
