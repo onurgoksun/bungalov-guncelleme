@@ -306,24 +306,27 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
   function quote() {
     var key = S.ci + "|" + S.co + "|" + S.units;
     if (!WA_MODE || !S.ci || !S.co || key === qKey) return;
-    qKey = key; S.quote = null; var my = ++qSeq;
+    qKey = key; S.quote = null; S.qdone = false; S.qfull = false; var my = ++qSeq;
+    // Sunucu aynı bungalovun bütün gecelerde boş olup olmadığını kesin bilir (takvim yalnız gece gece sayı verir)
     odeme({ action: "quote", slug: SLUG, ci: S.ci, co: S.co, units: S.units }).then(function (j) {
       if (my !== qSeq) return;
       S.quote = j && Number(j.total) > 0 && !j.full ? j : null;
+      S.qfull = !!(j && j.full);
+      S.qdone = true;
       drawForm();
-    }).catch(function () { if (my === qSeq) { S.quote = null; drawForm(); } });
+    }).catch(function () { if (my === qSeq) { S.quote = null; S.qdone = true; drawForm(); } });
   }
   function waText() {
     var n = diff(S.ci, S.co);
     var t = "Merhaba Labella Bungalov,\nWeb sitenizden rezervasyon yapmak istiyorum.\n" +
       "Giriş: " + pretty(S.ci) + "\nÇıkış: " + pretty(S.co) + " (" + n + " gece)\n" +
       S.guests + " kişi" + (S.units > 1 ? ", " + S.units + " bungalov" : "") + "\n" +
-      (S.quote ? "Sitedeki toplam fiyat: " + tl(S.quote.total) + "\n" : "") +
-      "Kapora ödemek istiyorum.";
+      (S.split ? "Bu tarihler için müsaitlik soruyorum (sitede her gece boş görünüyor ama aynı bungalovda kesintisiz yer çıkmadı)." :
+        (S.quote ? "Sitedeki toplam fiyat: " + tl(S.quote.total) + "\n" : "") + "Kapora ödemek istiyorum.");
     return t;
   }
   function openWa() {
-    if (!canContinue(stayBounds(S.ci, S.co))) return;
+    if (!S.waOk) return;
     var url = "https://wa.me/" + WA_NO + "?text=" + encodeURIComponent(waText());
     var w = null;
     try { w = window.open(url, "_blank", "noopener"); } catch (e) {}
@@ -475,7 +478,18 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
     var available = canContinue(bounds);
     var tooFew = !!bounds && bounds.upper < S.units;
     var guestLimit = S.guests > S.units * 5;
-    var verify = n > 0 && !available && !tooFew && !guestLimit;
+    var pending = false, split = false;
+    if (WA_MODE && n && !tooFew && !guestLimit) {
+      quote();
+      if (qKey === S.ci + "|" + S.co + "|" + S.units && S.qdone) {
+        if (S.quote) available = true;            // sunucu: bu tarihlerde yer var
+        // her gece boş bungalov var ama hepsi aynı bungalov değil: tesis değişiklik yapıp yer açabilir, sorulsun
+        else if (S.qfull) { available = false; split = true; }
+      } else if (!available) pending = true;     // takvim kesin söyleyemiyor: sunucu cevabı bekleniyor
+    }
+    S.waOk = (available || split) && !guestLimit;
+    S.split = split;
+    var verify = n > 0 && !available && !tooFew && !guestLimit && !pending && !WA_MODE;
     var maxU = Math.max(1, S.total);
 
     $("ciTxt").textContent = S.ci ? cell(S.ci) : "Tarih ekleyin";
@@ -498,18 +512,19 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
 
     $("calTitle").textContent = n ? (n + " gece") : "Tarihlerinizi seçin";
     $("calSub").textContent = n ? (pretty(S.ci) + " – " + pretty(S.co)) : (S.ci ? "Şimdi çıkış gününe dokunun." : "Giriş ve çıkış günlerine dokunun.");
-    $("qTitle").textContent = !n ? "Müsaitlik kontrolü" : available ? "Tarihleriniz müsait" :
+    $("qTitle").textContent = !n ? "Müsaitlik kontrolü" : pending ? "Müsaitlik kontrol ediliyor…" : split ? "Bize sorun, düzenleyelim" : available ? "Tarihleriniz müsait" :
       guestLimit ? "Misafir sayısını kontrol edin" : tooFew ? "Yeterli bungalov yok" : "Müsaitlik teyidi gerekli";
     $("sumline").classList.toggle("hidden", !n);
     $("verify").classList.toggle("hidden", !verify);
     if (n) {
       $("nightsTxt").textContent = n + " gece · " + short(S.ci) + " – " + short(S.co);
-      $("availTxt").textContent = guestLimit ? "Bir bungalov en fazla 5 kişiliktir." :
+      $("availTxt").textContent = pending ? "Bir saniye, tarihlerinize bakıyoruz." :
+        split ? "Her gece boş bungalovumuz var ama bu tarihlerin tamamında aynı bungalov boş görünmüyor. WhatsApp'tan yazın, sizin için düzenlemeye çalışalım." : guestLimit ? "Bir bungalov en fazla 5 kişiliktir." :
         available ? "Tüm geceler boyunca " + (bounds.lower === bounds.upper ? "" : "en az ") + bounds.lower + " bungalov müsait." :
         tooFew ? "Seçtiğiniz sayıda bungalov tüm geceler boyunca boş değil. Tarihleri veya bungalov sayısını değiştirin." :
         "Aynı bungalovun tüm gecelerde boş olduğunu takvimden doğrulayamıyoruz.";
     }
-    $("next1").disabled = !available;
+    $("next1").disabled = !(available || (WA_MODE && split));
     $("next1").textContent = n ? "Devam et" : (S.ci ? "Çıkış tarihini seçin" : "Tarih seçin");
     if (WA_MODE) {
       if (n && available) quote();
@@ -523,7 +538,8 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
       }
       $("next1").classList.add("wabtn");
       if (n && available) $("next1").innerHTML = WA_SVG + "<span>WhatsApp'tan rezervasyon yap</span>";
-      $("noteTxt").textContent = n && available ? "Seçtiğiniz tarihler ve fiyat WhatsApp mesajınıza hazır yazılır; Gönder'e basmanız yeterli. Kapora ödendiğinde rezervasyonunuz kesinleşir." :
+      else if (n && split) $("next1").innerHTML = WA_SVG + "<span>WhatsApp'tan müsaitlik sor</span>";
+      $("noteTxt").textContent = n && split ? "Mesajınız hazır yazılır; Gönder'e basmanız yeterli." : n && available ? "Seçtiğiniz tarihler ve fiyat WhatsApp mesajınıza hazır yazılır; Gönder'e basmanız yeterli. Kapora ödendiğinde rezervasyonunuz kesinleşir." :
         "Müsait günleri ve gecelik fiyatları takvimde görebilirsiniz. Tarihlerinizi seçin, rezervasyonu WhatsApp'tan tamamlayalım.";
     }
     $("stayChanged").classList.toggle("hidden", S.step !== 2 || available);
