@@ -1,18 +1,18 @@
 {
- "build": 157,
- "version": "5.01",
+ "build": 158,
+ "version": "5.02",
  "notes": [
-  "Düzeltme: Muhasebe'de Gelir - Gider ile Fiyatlar arasında geçince sekme yanlış seçili kalıyor ve basınca açılmıyordu."
+  "Kademeli kampanya türü (ör. Sömestr: ilk gece 8.000, sonraki her gece 6.000; Cumartesi hariç). Haiko ile kampanya oluşturma bu türü de tanıyor."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_157_windows.pck",
-  "sha256": "6f6b94ba5fcfec3c5847b19c8be9ce7067070f2403c9e7748e77d928992af02f",
-  "size": 6901504
+  "file": "paketler/bungalov_158_windows.pck",
+  "sha256": "8f5e5e7ceb3a4b4c862df299d7b992ffee36e8a64ffaab4f6a89c180cf2759af",
+  "size": 6903712
  },
  "android": {
-  "file": "paketler/bungalov_157_android.pck",
-  "sha256": "6f6b94ba5fcfec3c5847b19c8be9ce7067070f2403c9e7748e77d928992af02f",
-  "size": 6901504
+  "file": "paketler/bungalov_158_android.pck",
+  "sha256": "8f5e5e7ceb3a4b4c862df299d7b992ffee36e8a64ffaab4f6a89c180cf2759af",
+  "size": 6903712
  }
 }
