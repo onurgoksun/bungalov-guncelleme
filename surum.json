@@ -1,18 +1,18 @@
 {
- "build": 151,
- "version": "4.95",
+ "build": 152,
+ "version": "4.96",
  "notes": [
-  "Telefon yan çevrilince soldaki boşluk kaldırıldı; menü ekranın kenarına yaslandı."
+  "Telefon ayarlarında uygulama için kamera alanında tam ekran seçilirse, menü kameranın yanından başlar."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_151_windows.pck",
-  "sha256": "839f535c9e90af7f307a063af20377c5c1e9631cc3a84e2b631006dc4dc6ea72",
-  "size": 6886976
+  "file": "paketler/bungalov_152_windows.pck",
+  "sha256": "aa887385b2cbf6271b52d2594fbbbfcbe74d0572ebfe0a0dce76db790348a743",
+  "size": 6887328
  },
  "android": {
-  "file": "paketler/bungalov_151_android.pck",
-  "sha256": "839f535c9e90af7f307a063af20377c5c1e9631cc3a84e2b631006dc4dc6ea72",
-  "size": 6886976
+  "file": "paketler/bungalov_152_android.pck",
+  "sha256": "aa887385b2cbf6271b52d2594fbbbfcbe74d0572ebfe0a0dce76db790348a743",
+  "size": 6887328
  }
 }
