@@ -1,18 +1,18 @@
 {
- "build": 149,
- "version": "4.93",
+ "build": 150,
+ "version": "4.94",
  "notes": [
-  "Haiko > Hesaplarınız: Instagram, WhatsApp ve Facebook kendi logolarıyla."
+  "Telefon yan çevrilince takvim yeniden bütün haftayı gösteren çizelge oldu; sol menü kenara yaslandı, takvime daha çok yer kaldı."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_149_windows.pck",
-  "sha256": "be6910d7a6401e4dc7b29577ee7f9d699dc7caeaa088398de7a0da8fbcd87053",
-  "size": 6882752
+  "file": "paketler/bungalov_150_windows.pck",
+  "sha256": "83b4618988483b78556f19db9cc99a8467831148d028f162143a1fbce5c9aa4d",
+  "size": 6886832
  },
  "android": {
-  "file": "paketler/bungalov_149_android.pck",
-  "sha256": "be6910d7a6401e4dc7b29577ee7f9d699dc7caeaa088398de7a0da8fbcd87053",
-  "size": 6882752
+  "file": "paketler/bungalov_150_android.pck",
+  "sha256": "83b4618988483b78556f19db9cc99a8467831148d028f162143a1fbce5c9aa4d",
+  "size": 6886832
  }
 }
