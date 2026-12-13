@@ -49,6 +49,10 @@ textarea{resize:vertical;min-height:90px;line-height:1.45}
 .btn.ana:hover{background:#d44f08}
 .btn.tehlike{background:var(--badsoft);color:var(--bad);border-color:transparent}
 .btn:disabled{opacity:.5;cursor:default}
+.sor-arka{position:fixed;inset:0;background:rgba(10,12,18,.5);z-index:40;display:flex;align-items:center;justify-content:center;padding:16px}
+.sor-kutu{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:22px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.sor-kutu p{margin:0 0 18px;font-size:16px;line-height:1.45}
+.sor-dugme{display:flex;gap:10px;justify-content:flex-end}
 .btn:focus-visible,.sekme:focus-visible{outline:3px solid var(--or2);outline-offset:2px}
 .tam{width:100%;margin-top:18px;padding:12px}
 .hata{color:var(--bad);font-size:14px;margin-top:12px;min-height:20px}
@@ -194,6 +198,19 @@ pre.kod{background:var(--panel2);border-radius:12px;padding:12px 14px;overflow:a
     if (fark < 1440) return Math.round(fark / 60) + " sa önce";
     return d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
   };
+  // Tarayıcının onay penceresi yerine sayfa içi onay: otomatik tarayıcılar da düğmelere basabilsin.
+  function sor(m, evet) {
+    return new Promise(function (bitir) {
+      var a = document.createElement("div"); a.className = "sor-arka"; a.setAttribute("role", "dialog"); a.setAttribute("aria-modal", "true");
+      a.innerHTML = '<div class="sor-kutu"><p></p><div class="sor-dugme"><button class="btn" type="button" data-cevap="0">Vazgeç</button><button class="btn ana" type="button" data-cevap="1"></button></div></div>';
+      a.querySelector("p").textContent = m; a.querySelector('[data-cevap="1"]').textContent = evet || "Evet";
+      function kapat(v) { document.removeEventListener("keydown", tus); a.remove(); bitir(v); }
+      function tus(e) { if (e.key === "Escape") kapat(false); }
+      a.addEventListener("click", function (e) { var c = e.target.closest("[data-cevap]"); if (c) kapat(c.dataset.cevap === "1"); else if (e.target === a) kapat(false); });
+      document.addEventListener("keydown", tus);
+      document.body.appendChild(a); a.querySelector('[data-cevap="1"]').focus();
+    });
+  }
   function toast(m) { var t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 3200); }
 
   async function cagir(islem, girdi) {
@@ -450,12 +467,12 @@ pre.kod{background:var(--panel2);border-radius:12px;padding:12px 14px;overflow:a
           var notlar = $("#y-not").value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
           var sv = $("#y-surum").value.trim();
           if (!notlar.length) { toast("En az bir 'Neler yeni' maddesi yaz"); return; }
-          if (!confirm(sv + " sürümü bütün kullanıcılara yayınlansın mı?")) return;
+          if (!(await sor(sv + " sürümü bütün kullanıcılara yayınlansın mı?", "Yayınla"))) return;
           try { await cagir("surum_yayinla", { surum: sv, notlar: notlar }); toast("Yayın başladı, 10-15 dakika sürer"); setTimeout(SAYFA.yayin, 4000); } catch (e) { toast(e.message); }
         };
         g.querySelectorAll("[data-fn]").forEach(function (b) {
           b.onclick = async function () {
-            if (!confirm(b.dataset.fn + " fonksiyonu GitHub'daki son kodla güncellensin mi?")) return;
+            if (!(await sor(b.dataset.fn + " fonksiyonu GitHub'daki son kodla güncellensin mi?", "Güncelle"))) return;
             try { await cagir("fonksiyon_yukle", { ad: b.dataset.fn }); toast("Yükleme başladı"); setTimeout(SAYFA.yayin, 4000); } catch (e) { toast(e.message); }
           };
         });
@@ -475,7 +492,7 @@ pre.kod{background:var(--panel2);border-radius:12px;padding:12px 14px;overflow:a
         }).join("") : '<div class="bos">Henüz anahtar yok</div>') + "</div>";
       $("#a-olustur").onclick = async function () {
         var yetki = $("#a-yetki").value;
-        if (yetki === "tam" && !confirm("Tam yetkili anahtar; veritabanını değiştirebilir ve sürüm yayınlayabilir. Oluşturulsun mu?")) return;
+        if (yetki === "tam" && !(await sor("Tam yetkili anahtar; veritabanını değiştirebilir ve sürüm yayınlayabilir. Oluşturulsun mu?", "Oluştur"))) return;
         try {
           var r = await cagir("anahtar_olustur", { ad: $("#a-ad").value.trim() || "Yapay zekâ", yetki: yetki });
           $("#a-yeni").innerHTML = '<div class="bilgi" style="margin-top:14px"><b>Bu anahtarı şimdi kopyala; bir daha gösterilmeyecek.</b>' +
@@ -486,7 +503,7 @@ pre.kod{background:var(--panel2);border-radius:12px;padding:12px 14px;overflow:a
         } catch (e) { toast(e.message); }
       };
       g.querySelectorAll("[data-iptal]").forEach(function (b) {
-        b.onclick = async function () { if (!confirm("Bu anahtar kapatılsın mı? Onu kullanan araç bağlanamaz.")) return; try { await cagir("anahtar_iptal", { id: b.dataset.iptal }); toast("Anahtar kapatıldı"); SAYFA.ai(); } catch (e) { toast(e.message); } };
+        b.onclick = async function () { if (!(await sor("Bu anahtar kapatılsın mı? Onu kullanan araç bağlanamaz.", "Kapat"))) return; try { await cagir("anahtar_iptal", { id: b.dataset.iptal }); toast("Anahtar kapatıldı"); SAYFA.ai(); } catch (e) { toast(e.message); } };
       });
     } catch (e) { hataGoster(g, e); }
   };
