@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#eef2fb">
+<title>Haiko Kontrol Merkezi</title>
+<link rel="icon" href="../index.icon.png">
+<style>
+@font-face{font-family:'Inter';font-style:normal;font-display:swap;font-weight:100 900;src:url(../assets/fonts/inter-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Inter';font-style:normal;font-display:swap;font-weight:100 900;src:url(../assets/fonts/inter-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{
+  --bg:#eef1f7; --panel:#ffffff; --panel2:#f6f7fb; --ink:#1c1b22; --ink2:#525866; --ink3:#888d9a;
+  --line:rgba(28,27,34,.10); --or:#e8590c; --or2:#ff8a3d; --orsoft:rgba(232,89,12,.10);
+  --ok:#1f8a52; --oksoft:rgba(31,138,82,.12); --bad:#c8322c; --badsoft:rgba(200,50,44,.10); --warn:#a86b00; --warnsoft:rgba(214,150,0,.14);
+  --shadow:0 1px 2px rgba(28,27,34,.06),0 8px 24px -12px rgba(28,27,34,.18); --r:16px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1016; --panel:#171a22; --panel2:#1d212b; --ink:#f1f2f6; --ink2:#b4b8c4; --ink3:#7f8493;
+  --line:rgba(255,255,255,.09); --orsoft:rgba(255,138,61,.14); --oksoft:rgba(60,200,130,.14); --badsoft:rgba(255,90,80,.14); --warnsoft:rgba(255,190,60,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px -14px rgba(0,0,0,.7);
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1016; --panel:#171a22; --panel2:#1d212b; --ink:#f1f2f6; --ink2:#b4b8c4; --ink3:#7f8493;
+  --line:rgba(255,255,255,.09); --orsoft:rgba(255,138,61,.14); --oksoft:rgba(60,200,130,.14); --badsoft:rgba(255,90,80,.14); --warnsoft:rgba(255,190,60,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px -14px rgba(0,0,0,.7);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--or)}
+.wordmark{display:inline-flex;align-items:baseline;gap:5px;font-weight:800;font-size:22px;letter-spacing:-.03em}
+.wordmark i{width:8px;height:8px;border-radius:50%;background:var(--or);display:inline-block}
+.wordmark small{font-weight:500;font-size:13px;color:var(--ink3);letter-spacing:0;margin-left:6px}
+
+/* giriş */
+#giris{min-height:100dvh;display:grid;place-items:center;padding:24px 16px}
+.kart-giris{width:min(380px,100%);background:var(--panel);border-radius:22px;box-shadow:var(--shadow);padding:28px 24px}
+.kart-giris h1{font-size:22px;margin:14px 0 4px;letter-spacing:-.02em}
+.kart-giris p{margin:0 0 20px;color:var(--ink2);font-size:14px}
+label{display:block;font-size:13px;color:var(--ink2);margin:12px 0 6px}
+input[type=text],input[type=password],input[type=email],textarea,select{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--or);box-shadow:0 0 0 3px var(--orsoft)}
+textarea{resize:vertical;min-height:90px;line-height:1.45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:10px 16px;font-weight:600;cursor:pointer;background:var(--panel2);border:1px solid var(--line)}
+.btn:hover{border-color:var(--ink3)}
+.btn.ana{background:var(--or);border-color:var(--or);color:#fff}
+.btn.ana:hover{background:#d44f08}
+.btn.tehlike{background:var(--badsoft);color:var(--bad);border-color:transparent}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.sekme:focus-visible{outline:3px solid var(--or2);outline-offset:2px}
+.tam{width:100%;margin-top:18px;padding:12px}
+.hata{color:var(--bad);font-size:14px;margin-top:12px;min-height:20px}
+
+/* düzen */
+#uygulama{display:none;min-height:100dvh}
+.yan{position:fixed;inset:0 auto 0 0;width:236px;background:var(--panel);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px;z-index:5}
+.yan .wordmark{padding:0 8px 16px}
+.sekme{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:11px;padding:9px 10px;cursor:pointer;color:var(--ink2);font-weight:500}
+.sekme svg{width:19px;height:19px;flex:none}
+.sekme:hover{background:var(--panel2);color:var(--ink)}
+.sekme.on{background:var(--orsoft);color:var(--or)}
+.sekme .rozet{margin-left:auto;background:var(--or);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px}
+.yan .alt{margin-top:auto;font-size:13px;color:var(--ink3);padding:8px 10px}
+.yan .alt button{background:none;border:0;color:var(--ink2);cursor:pointer;padding:0;text-decoration:underline}
+main{margin-left:236px;padding:28px 32px 60px;max-width:1240px}
+.ust{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.ust h2{margin:0;font-size:24px;letter-spacing:-.02em}
+.ust .bosluk{flex:1}
+.ust .not{color:var(--ink3);font-size:13px}
+.izgara{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.kart{background:var(--panel);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px;min-width:0}
+.kart h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--ink2)}
+.buyuk{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.alt-yazi{color:var(--ink3);font-size:13px;margin-top:4px}
+.genis{grid-column:1/-1}
+.satir{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.satir:first-of-type{border-top:0}
+.satir .ad{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nokta{width:9px;height:9px;border-radius:50%;flex:none;background:var(--ok)}
+.nokta.kotu{background:var(--bad)}
+.nokta.uyari{background:#e0a100}
+.etiket{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--panel2);color:var(--ink2);white-space:nowrap}
+.etiket.ok{background:var(--oksoft);color:var(--ok)}
+.etiket.kotu{background:var(--badsoft);color:var(--bad)}
+.etiket.uyari{background:var(--warnsoft);color:var(--warn)}
+.etiket.or{background:var(--orsoft);color:var(--or)}
+.cubuk{height:7px;border-radius:9px;background:var(--panel2);overflow:hidden;margin-top:8px}
+.cubuk i{display:block;height:100%;background:var(--or);border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--ink3);font-size:12px;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.sag,th.sag{text-align:right;font-variant-numeric:tabular-nums}
+.liste-oge{display:flex;gap:12px;align-items:flex-start;padding:12px 4px;border-top:1px solid var(--line);cursor:pointer;border-radius:10px}
+.liste-oge:hover{background:var(--panel2)}
+.liste-oge:first-child{border-top:0}
+.liste-oge .govde{flex:1;min-width:0}
+.liste-oge .baslik{font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.liste-oge .ozet{color:var(--ink2);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.liste-oge .zaman{color:var(--ink3);font-size:12px;white-space:nowrap}
+.mesajlar{display:flex;flex-direction:column;gap:8px;max-height:62vh;overflow:auto;padding:4px}
+.balon{max-width:78%;padding:9px 13px;border-radius:16px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.balon small{display:block;font-size:11px;color:var(--ink3);margin-bottom:3px;font-weight:600}
+.balon.musteri{align-self:flex-start;background:var(--panel2)}
+.balon.bot{align-self:flex-end;background:var(--orsoft)}
+.balon.insan{align-self:flex-end;background:var(--oksoft)}
+.form-satir{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.anahtar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:var(--panel2);border-radius:12px}
+.anahtar label{margin:0;font-size:14px;color:var(--ink)}
+.dugme{position:relative;width:44px;height:26px;flex:none}
+.dugme input{opacity:0;width:0;height:0;position:absolute}
+.dugme span{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:.15s;cursor:pointer}
+.dugme span::after{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.dugme input:checked+span{background:var(--ok)}
+.dugme input:checked+span::after{transform:translateX(18px)}
+.dugme input:focus-visible+span{outline:3px solid var(--or2);outline-offset:2px}
+pre.kod{background:var(--panel2);border-radius:12px;padding:12px 14px;overflow:auto;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-all;margin:8px 0}
+.bilgi{background:var(--orsoft);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--ink)}
+.bos{color:var(--ink3);padding:24px;text-align:center}
+.yukleniyor{color:var(--ink3);padding:20px 0}
+.cekmece-arka{position:fixed;inset:0;background:rgba(10,12,18,.45);z-index:20;display:none}
+.cekmece{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--bg);z-index:21;overflow:auto;padding:22px 22px 40px;transform:translateX(100%);transition:transform .2s}
+.cekmece.acik{transform:none}
+.cekmece-ust{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.cekmece-ust h3{margin:0;font-size:20px;flex:1;letter-spacing:-.02em}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.2s;z-index:40;pointer-events:none;max-width:calc(100% - 32px)}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.mobil-ust{display:none}
+@media (max-width:860px){
+  .yan{transform:translateX(-100%);transition:transform .2s;box-shadow:var(--shadow)}
+  .yan.acik{transform:none}
+  main{margin-left:0;padding:16px 16px 60px}
+  .mobil-ust{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:4}
+  .mobil-ust button{background:none;border:0;padding:6px;cursor:pointer}
+  .ust h2{font-size:20px}
+  .izgara{grid-template-columns:1fr 1fr}
+  table{font-size:13px}
+}
+@media (max-width:520px){.izgara{grid-template-columns:1fr}.balon{max-width:90%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="giris">
+  <form class="kart-giris" id="giris-form" autocomplete="on">
+    <span class="wordmark">haiko<i></i></span>
+    <h1>Kontrol Merkezi</h1>
+    <p>Haiko'nun bütün sistemini buradan yönetirsin. Merkez yönetici hesabınla gir.</p>
+    <label for="kullanici">Kullanıcı adı ya da e-posta</label>
+    <input type="text" id="kullanici" autocomplete="username" required>
+    <label for="sifre">Şifre</label>
+    <input type="password" id="sifre" autocomplete="current-password" required>
+    <button class="btn ana tam" type="submit" id="giris-btn">Giriş yap</button>
+    <div class="hata" id="giris-hata" role="alert"></div>
+  </form>
+</section>
+
+<div id="uygulama">
+  <div class="mobil-ust">
+    <button type="button" id="menu-ac" aria-label="Menüyü aç"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <span class="wordmark">haiko<i></i></span>
+  </div>
+  <nav class="yan" id="yan" aria-label="Bölümler">
+    <span class="wordmark">haiko<i></i><small>Kontrol Merkezi</small></span>
+    <div id="sekmeler"></div>
+    <div class="alt"><div id="kim"></div><button type="button" id="cikis">Çıkış yap</button></div>
+  </nav>
+  <main id="icerik"></main>
+</div>
+
+<div class="cekmece-arka" id="cekmece-arka"></div>
+<aside class="cekmece" id="cekmece" aria-modal="true" role="dialog"></aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(function () {
+  "use strict";
+  var SB_URL = "https://sbqjblbiwivytybtlxdi.supabase.co";
+  var SB_KEY = "sb_publishable_YeZQ1VWS7RrQMxW5Ubrykg_7q_k0N9A";
+  var MERKEZ = SB_URL + "/functions/v1/merkez";
+  var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, storageKey: "haiko-merkez" } });
+  var $ = function (s, k) { return (k || document).querySelector(s); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var para = function (n, d) { return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
+  var usd = function (n) { return "$" + Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var zaman = function (iso) {
+    if (!iso) return "—";
+    var d = new Date(iso), fark = (Date.now() - d) / 60000;
+    if (fark < 1) return "şimdi";
+    if (fark < 60) return Math.round(fark) + " dk önce";
+    if (fark < 1440) return Math.round(fark / 60) + " sa önce";
+    return d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  };
+  function toast(m) { var t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 3200); }
+
+  async function cagir(islem, girdi) {
+    var s = (await sb.auth.getSession()).data.session;
+    if (!s) { cikisYap(); throw new Error("Oturum kapandı"); }
+    var r = await fetch(MERKEZ, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + s.access_token },
+      body: JSON.stringify({ islem: islem, girdi: girdi || {} }) });
+    var j = await r.json().catch(function () { return { ok: false, hata: "Sunucudan cevap okunamadı" }; });
+    if (r.status === 401) { cikisYap(); throw new Error(j.hata || "Yetkisiz"); }
+    if (!j.ok) throw new Error(j.hata || "Bir şeyler ters gitti");
+    return islem === "araclar" ? j : j.sonuc;
+  }
+
+  // ---------------------------------------------------------------- giriş
+  $("#giris-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var btn = $("#giris-btn"), h = $("#giris-hata"); h.textContent = ""; btn.disabled = true; btn.textContent = "Giriliyor…";
+    try {
+      var k = $("#kullanici").value.trim(), eposta = k;
+      if (k.indexOf("@") < 0) {
+        var r = await sb.rpc("login_email", { p_username: k.toLowerCase() });
+        if (r.error || !r.data) throw new Error("Kullanıcı adı ya da şifre yanlış");
+        eposta = r.data;
+      }
+      var g = await sb.auth.signInWithPassword({ email: eposta, password: $("#sifre").value });
+      if (g.error) throw new Error("Kullanıcı adı ya da şifre yanlış");
+      await basla();
+    } catch (err) {
+      h.textContent = err.message;
+      await sb.auth.signOut().catch(function () {});
+    } finally { btn.disabled = false; btn.textContent = "Giriş yap"; }
+  });
+  function cikisYap() { sb.auth.signOut(); $("#uygulama").style.display = "none"; $("#giris").style.display = "grid"; }
+  $("#cikis").addEventListener("click", cikisYap);
+
+  // ---------------------------------------------------------------- sekmeler
+  var I = {
+    durum: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+    tesis: '<path d="M3 21V10l9-6 9 6v11"/><path d="M9 21v-6h6v6"/>',
+    konusma: '<path d="M4 5h16v11H8l-4 4z"/>',
+    dene: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/>',
+    harcama: '<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+    yayin: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
+    ai: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01"/>',
+    veri: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    kayit: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    baglanti: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>'
+  };
+  var SEKMELER = [
+    ["durum", "Genel durum", "durum"], ["tesisler", "Tesisler", "tesis"], ["konusmalar", "Konuşmalar", "konusma"],
+    ["dene", "Botu dene", "dene"], ["harcama", "Harcama", "harcama"], ["yayin", "Yayın", "yayin"],
+    ["ai", "Yapay zekâ erişimi", "ai"], ["veri", "Veritabanı", "veri"], ["kayit", "İşlem kaydı", "kayit"], ["baglantilar", "Bağlantılar", "baglanti"]
+  ];
+  var aktif = "durum", bekleyenSayi = 0;
+  function sekmeCiz() {
+    $("#sekmeler").innerHTML = SEKMELER.map(function (s) {
+      var rozet = s[0] === "konusmalar" && bekleyenSayi ? '<span class="rozet">' + bekleyenSayi + "</span>" : "";
+      return '<button type="button" class="sekme' + (s[0] === aktif ? " on" : "") + '" data-s="' + s[0] + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + I[s[2]] + "</svg>" + s[1] + rozet + "</button>";
+    }).join("");
+  }
+  $("#sekmeler").addEventListener("click", function (e) {
+    var b = e.target.closest(".sekme"); if (!b) return;
+    git(b.dataset.s); $("#yan").classList.remove("acik");
+  });
+  $("#menu-ac").addEventListener("click", function () { $("#yan").classList.toggle("acik"); });
+  function git(s) { aktif = s; try { localStorage.setItem("haiko-merkez-sekme", s); } catch (e) {} sekmeCiz(); SAYFA[s](); }
+  function sayfa(baslik, sag) { $("#icerik").innerHTML = '<div class="ust"><h2>' + baslik + '</h2><span class="bosluk"></span>' + (sag || "") + '</div><div id="govde"><div class="yukleniyor">Yükleniyor…</div></div>'; return $("#govde"); }
+  function hataGoster(g, err) { g.innerHTML = '<div class="kart"><div class="hata">' + esc(err.message || err) + "</div></div>"; }
+
+  // ---------------------------------------------------------------- çekmece
+  function cekmece(baslik, html) {
+    $("#cekmece").innerHTML = '<div class="cekmece-ust"><h3>' + esc(baslik) + '</h3><button class="btn" type="button" id="cekmece-kapat">Kapat</button></div><div id="cekmece-govde">' + html + "</div>";
+    $("#cekmece-arka").style.display = "block"; requestAnimationFrame(function () { $("#cekmece").classList.add("acik"); });
+    $("#cekmece-kapat").onclick = kapat; $("#cekmece-arka").onclick = kapat;
+    return $("#cekmece-govde");
+  }
+  function kapat() { $("#cekmece").classList.remove("acik"); $("#cekmece-arka").style.display = "none"; }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") kapat(); });
+
+  // ---------------------------------------------------------------- sayfalar
+  var SAYFA = {};
+
+  SAYFA.durum = async function () {
+    var g = sayfa("Genel durum", '<span class="not" id="durum-zaman"></span><button class="btn" type="button" id="yenile">Yenile</button>');
+    $("#yenile").onclick = SAYFA.durum;
+    try {
+      var d = await cagir("durum");
+      bekleyenSayi = d.bekleyen_konusma || 0; sekmeCiz();
+      $("#durum-zaman").textContent = "Güncellendi " + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      var bozuk = (d.servisler || []).filter(function (s) { return !s.calisiyor; }).length + (d.zamanlanmis_isler || []).filter(function (z) { return z.durum && z.durum !== "succeeded"; }).length;
+      var m = d.mesaj_24s || {};
+      var ai = d.ai || {};
+      g.innerHTML = '<div class="izgara">' +
+        '<div class="kart"><h3>Sistem</h3><div class="buyuk" style="color:' + (bozuk ? "var(--bad)" : "var(--ok)") + '">' + (bozuk ? bozuk + " sorun var" : "Her şey çalışıyor") + '</div><div class="alt-yazi">' + (d.servisler || []).length + " servis, " + (d.zamanlanmis_isler || []).length + " zamanlanmış iş</div></div>" +
+        '<div class="kart"><h3>Uygulama sürümü</h3><div class="buyuk">' + esc(d.uygulama_surumu ? d.uygulama_surumu.surum : "?") + '</div><div class="alt-yazi">Yapı ' + esc(d.uygulama_surumu ? d.uygulama_surumu.build : "?") + "</div></div>" +
+        '<div class="kart"><h3>API bakiyesi (tahmini)</h3><div class="buyuk">' + (ai.bakiye_kalan_usd == null ? "—" : usd(ai.bakiye_kalan_usd)) + '</div><div class="alt-yazi">Bu ay harcanan ' + usd(ai.maliyet_usd) + " ≈ " + para((ai.maliyet_usd || 0) * (ai.usd_try || 0)) + " TL</div></div>" +
+        '<div class="kart"><h3>Son 24 saat</h3><div class="buyuk">' + para(m.musteri) + ' <span style="font-size:15px;font-weight:500;color:var(--ink3)">müşteri mesajı</span></div><div class="alt-yazi">Haiko ' + para(m.bot) + " cevap verdi, işletme " + para(m.insan) + " mesaj yazdı</div></div>" +
+        '<div class="kart" style="cursor:pointer" id="kart-bekleyen"><h3>İşletmeyi bekleyen konuşma</h3><div class="buyuk" style="color:' + (d.bekleyen_konusma ? "var(--or)" : "inherit") + '">' + para(d.bekleyen_konusma) + '</div><div class="alt-yazi">Görmek için dokun</div></div>' +
+        '<div class="kart"><h3>Tesisler</h3><div class="buyuk">' + para(d.tesis_sayisi) + '</div><div class="alt-yazi">' + para(d.ucretli_tesis) + " ücretli paketli · " + para(d.web_talep_yeni) + " yeni web talebi</div></div>" +
+        '<div class="kart genis"><h3>Servisler ve siteler</h3>' + (d.servisler || []).map(function (s) {
+          return '<div class="satir"><span class="nokta' + (s.calisiyor ? "" : " kotu") + '"></span><span class="ad">' + esc(s.ad) + '</span><span class="etiket' + (s.calisiyor ? " ok" : " kotu") + '">' + (s.calisiyor ? "çalışıyor" : "cevap yok") + '</span><span class="alt-yazi" style="margin:0;width:64px;text-align:right">' + s.ms + " ms</span></div>";
+        }).join("") + "</div>" +
+        '<div class="kart genis"><h3>Zamanlanmış işler</h3>' + (d.zamanlanmis_isler || []).map(function (z) {
+          var ok = z.durum === "succeeded";
+          return '<div class="satir"><span class="nokta' + (ok ? "" : " kotu") + '"></span><span class="ad">' + esc(z.ad) + ' <span class="alt-yazi">· ' + esc(z.plan) + '</span></span><span class="etiket' + (ok ? " ok" : " kotu") + '">' + (ok ? "başarılı" : esc(z.durum || "çalışmadı")) + '</span><span class="alt-yazi" style="margin:0">' + zaman(z.son_calisma) + "</span></div>";
+        }).join("") + "</div>" +
+        '<div class="kart genis"><h3>Bağlı hesaplar</h3>' + ((d.bagli_hesap || []).length ? d.bagli_hesap.map(function (h) {
+          return '<div class="satir"><span class="etiket or">' + esc(h.kanal) + '</span><span class="ad">@' + esc(h.kullanici) + ' · ' + esc(h.tesis) + '</span><span class="alt-yazi" style="margin:0">' + zaman(h.baglandi) + "</span></div>";
+        }).join("") : '<div class="bos">Bağlı hesap yok</div>') + "</div></div>";
+      $("#kart-bekleyen").onclick = function () { konusmaFiltre.bekleyen = true; git("konusmalar"); };
+    } catch (e) { hataGoster(g, e); }
+  };
+
+  SAYFA.tesisler = async function () {
+    var g = sayfa("Tesisler");
+    try {
+      var t = await cagir("tesisler");
+      if (!t.length) { g.innerHTML = '<div class="kart bos">Henüz tesis yok</div>'; return; }
+      g.innerHTML = '<div class="kart">' + t.map(function (f, i) {
+        var p = f.paket || {}, oran = p.kota ? Math.min(100, Math.round(100 * (p.kullanilan || 0) / p.kota)) : 0;
+        var paket = p.sinirsiz ? "Sınırsız" : p.aktif ? (p.plan_ad || p.plan) : "Ücretsiz deneme";
+        var kullanim = p.aktif && !p.sinirsiz ? para(p.kullanilan) + " / " + para(p.kota) + " cevap" : p.ucretsiz ? para(p.ucretsiz_kullanilan) + " / " + para(p.ucretsiz_toplam) + " ücretsiz cevap" : "";
+        return '<div class="liste-oge" data-i="' + i + '"><div class="govde"><div class="baslik">' + esc(f.ad) +
+          ' <span class="etiket' + (p.aktif ? " ok" : "") + '">' + esc(paket) + "</span>" + (p.neden ? ' <span class="etiket kotu">' + esc(p.neden.replace("_", " ")) + "</span>" : "") + "</div>" +
+          '<div class="ozet">' + para(f.bungalov) + " bungalov · " + para(f.yaklasan_rezervasyon) + " yaklaşan rezervasyon · " + ((f.hesaplar || []).map(function (h) { return "@" + h.kullanici; }).join(", ") || "hesap bağlı değil") + "</div>" +
+          (kullanim ? '<div class="alt-yazi">' + kullanim + (p.bitis ? " · bitiş " + esc(p.bitis) : "") + '</div><div class="cubuk" style="max-width:320px"><i style="width:' + (p.ucretsiz ? Math.min(100, Math.round(100 * (p.ucretsiz_kullanilan || 0) / (p.ucretsiz_toplam || 1))) : oran) + '%"></i></div>' : "") +
+          '</div><div class="zaman">' + (f.son_mesaj ? "son mesaj " + zaman(f.son_mesaj) : "") + "</div></div>";
+      }).join("") + "</div>";
+      g.querySelectorAll(".liste-oge").forEach(function (el) { el.onclick = function () { tesisAc(t[+el.dataset.i].slug || t[+el.dataset.i].id, t[+el.dataset.i].ad); }; });
+    } catch (e) { hataGoster(g, e); }
+  };
+
+  async function tesisAc(anahtar, ad) {
+    var c = cekmece(ad, '<div class="yukleniyor">Yükleniyor…</div>');
+    try {
+      var d = await cagir("tesis", { tesis: String(anahtar) });
+      var b = d.bot || {}, tesisAdi = d.tesis && d.tesis.public_slug || d.id;
+      c.innerHTML =
+        '<div class="kart" style="margin-bottom:14px"><h3>Haiko asistanı</h3>' +
+        '<div style="display:grid;gap:8px">' +
+        dugmeSatiri("on", "Asistan açık", b.on !== false) +
+        dugmeSatiri("fiyat", "Müşterilere fiyat söylesin", !!b.fiyat) +
+        dugmeSatiri("yorum", "Instagram yorumlarına cevap versin", !!b.yorum) +
+        "</div>" +
+        '<label for="ayar-wa">WhatsApp numarası</label><div class="form-satir"><input type="text" id="ayar-wa" value="' + esc(b.whatsapp || "") + '" style="flex:1"><button class="btn" type="button" id="wa-kaydet">Kaydet</button></div>' +
+        '<label for="ayar-bilgi">Asistanın bildiği tesis bilgisi</label><textarea id="ayar-bilgi" rows="14">' + esc(b.bilgi || "") + '</textarea>' +
+        '<div class="form-satir" style="margin-top:10px"><button class="btn ana" type="button" id="bilgi-kaydet">Bilgiyi kaydet</button><span class="alt-yazi">Değişiklik birkaç saniye içinde bota ve uygulamaya geçer.</span></div></div>' +
+        '<div class="kart" style="margin-bottom:14px"><h3>Bungalovlar ve fiyatlar</h3><table><thead><tr><th>Bungalov</th><th class="sag">Hafta içi</th><th class="sag">Cumartesi</th><th class="sag">Özel gün</th><th class="sag">Özel gün Cmt</th></tr></thead><tbody>' +
+        (d.bungalovlar || []).map(function (x) { return "<tr><td>" + esc(x.name) + (x.active === false ? ' <span class="etiket">kapalı</span>' : "") + '</td><td class="sag">' + para(x.price) + '</td><td class="sag">' + para(x.weekend) + '</td><td class="sag">' + para(x.special) + '</td><td class="sag">' + para(x.special_weekend || x.special) + "</td></tr>"; }).join("") +
+        "</tbody></table>" + ((d.kampanyalar || []).length ? '<h3 style="margin-top:16px">Kampanyalar</h3>' + d.kampanyalar.map(function (k) { return '<div class="satir"><span class="etiket' + (k.active ? " ok" : "") + '">' + (k.active ? "açık" : "kapalı") + '</span><span class="ad">' + esc(k.name) + " · " + esc(k.start) + " – " + esc(k.end) + "</span></div>"; }).join("") : "") + "</div>" +
+        '<div class="kart" style="margin-bottom:14px"><h3>Üyeler ve paket</h3>' + (d.uyeler || []).map(function (u) { return '<div class="satir"><span class="ad">' + esc(u.kullanici) + (u.ad ? " · " + esc(u.ad) : "") + '</span><span class="etiket">' + esc(u.rol) + "</span></div>"; }).join("") +
+        '<pre class="kod">' + esc(JSON.stringify(d.paket, null, 1)) + "</pre></div>" +
+        '<div class="form-satir"><button class="btn" type="button" id="tesis-konusma">Konuşmalarını aç</button><button class="btn" type="button" id="tesis-rez">Yaklaşan rezervasyonlar</button></div><div id="tesis-ek" style="margin-top:14px"></div>';
+      c.querySelectorAll("input[data-alan]").forEach(function (el) {
+        el.onchange = async function () { try { await cagir("bot_ayari_degistir", { tesis: String(tesisAdi), alan: el.dataset.alan, deger: el.checked }); toast("Kaydedildi"); } catch (e) { el.checked = !el.checked; toast(e.message); } };
+      });
+      $("#wa-kaydet").onclick = async function () { try { await cagir("bot_ayari_degistir", { tesis: String(tesisAdi), alan: "whatsapp", deger: $("#ayar-wa").value.trim() }); toast("WhatsApp numarası kaydedildi"); } catch (e) { toast(e.message); } };
+      $("#bilgi-kaydet").onclick = async function () { try { await cagir("bot_ayari_degistir", { tesis: String(tesisAdi), alan: "bilgi", deger: $("#ayar-bilgi").value }); toast("Tesis bilgisi kaydedildi"); } catch (e) { toast(e.message); } };
+      $("#tesis-konusma").onclick = function () { kapat(); konusmaFiltre.tesis = String(tesisAdi); konusmaFiltre.bekleyen = false; git("konusmalar"); };
+      $("#tesis-rez").onclick = async function () {
+        var ek = $("#tesis-ek"); ek.innerHTML = '<div class="yukleniyor">Yükleniyor…</div>';
+        try {
+          var r = await cagir("rezervasyonlar", { tesis: String(tesisAdi) });
+          ek.innerHTML = '<div class="kart"><h3>Bugünden 60 gün sonrasına</h3>' + (r.length ? '<table><thead><tr><th>Giriş</th><th>Çıkış</th><th>Misafir</th><th>Bungalov</th><th class="sag">Fiyat</th><th class="sag">Ödenen</th></tr></thead><tbody>' + r.map(function (x) {
+            return "<tr><td>" + esc(x.check_in) + "</td><td>" + esc(x.check_out) + "</td><td>" + esc(x.musteri || "?") + (x.status === "iptal" ? ' <span class="etiket kotu">iptal</span>' : "") + (x.source && x.source !== "elle" ? ' <span class="etiket">' + esc(x.source) + "</span>" : "") + "</td><td>" + esc(x.bungalov_ad || x.bungalow) + '</td><td class="sag">' + para(x.price) + '</td><td class="sag">' + para(x.paid) + "</td></tr>";
+          }).join("") + "</tbody></table>" : '<div class="bos">Rezervasyon yok</div>') + "</div>";
+        } catch (e) { ek.innerHTML = '<div class="hata">' + esc(e.message) + "</div>"; }
+      };
+    } catch (e) { c.innerHTML = '<div class="hata">' + esc(e.message) + "</div>"; }
+  }
+  function dugmeSatiri(alan, ad, acik) {
+    return '<div class="anahtar"><label for="d-' + alan + '">' + ad + '</label><span class="dugme"><input type="checkbox" id="d-' + alan + '" data-alan="' + alan + '"' + (acik ? " checked" : "") + "><span></span></span></div>";
+  }
+
+  var konusmaFiltre = { tesis: "", bekleyen: false };
+  SAYFA.konusmalar = async function () {
+    var g = sayfa("Konuşmalar", '<label class="anahtar" style="padding:6px 12px;gap:10px"><span style="font-size:14px">Sadece bekleyenler</span><span class="dugme"><input type="checkbox" id="sadece-bekleyen"' + (konusmaFiltre.bekleyen ? " checked" : "") + '><span></span></span></label>');
+    $("#sadece-bekleyen").onchange = function (e) { konusmaFiltre.bekleyen = e.target.checked; SAYFA.konusmalar(); };
+    try {
+      var l = await cagir("konusmalar", { tesis: konusmaFiltre.tesis || undefined, sadece_bekleyen: konusmaFiltre.bekleyen, adet: 100 });
+      g.innerHTML = (konusmaFiltre.tesis ? '<div class="form-satir" style="margin-bottom:12px"><span class="etiket or">Tesis: ' + esc(konusmaFiltre.tesis) + '</span><button class="btn" type="button" id="filtre-temizle">Bütün tesisler</button></div>' : "") +
+        '<div class="kart">' + (l.length ? l.map(function (k, i) {
+          return '<div class="liste-oge" data-i="' + i + '"><div class="govde"><div class="baslik">' + esc(k.kisi) + ' <span class="etiket">' + esc(k.kanal) + "</span>" + (k.bekliyor ? ' <span class="etiket or">sizi bekliyor</span>' : "") + (k.bot_susuyor ? ' <span class="etiket uyari">Haiko susuyor</span>' : "") +
+            '</div><div class="ozet">' + esc(k.son_mesaj || "") + '</div>' + (k.not ? '<div class="alt-yazi">' + esc(k.not) + "</div>" : "") + '</div><div class="zaman">' + zaman(k.son) + "<br>" + esc(k.tesis) + "</div></div>";
+        }).join("") : '<div class="bos">Konuşma yok</div>') + "</div>";
+      if ($("#filtre-temizle")) $("#filtre-temizle").onclick = function () { konusmaFiltre.tesis = ""; SAYFA.konusmalar(); };
+      g.querySelectorAll(".liste-oge").forEach(function (el) { el.onclick = function () { konusmaAc(l[+el.dataset.i]); }; });
+    } catch (e) { hataGoster(g, e); }
+  };
+  async function konusmaAc(k) {
+    var c = cekmece(k.kisi + " · " + k.kanal, '<div class="yukleniyor">Yükleniyor…</div>');
+    try {
+      var d = await cagir("konusma", { ig_id: k.ig_id, user_id: k.user_id });
+      var ad = { musteri: k.kisi, bot: "Haiko", insan: "İşletme" };
+      c.innerHTML = '<div class="kart"><div class="mesajlar">' + (d.mesajlar || []).map(function (m) {
+        return '<div class="balon ' + esc(m.kim) + '"><small>' + esc(ad[m.kim] || m.kim) + " · " + zaman(m.zaman) + "</small>" + esc(m.metin) + "</div>";
+      }).join("") + "</div></div>";
+      var ms = c.querySelector(".mesajlar"); ms.scrollTop = ms.scrollHeight;
+    } catch (e) { c.innerHTML = '<div class="hata">' + esc(e.message) + "</div>"; }
+  }
+
+  SAYFA.dene = function () {
+    var g = sayfa("Botu dene");
+    g.innerHTML = '<div class="kart"><p class="alt-yazi" style="margin-top:0">Haiko\'ya müşteri gibi bir soru sor. Cevap kimseye gönderilmez; Labella\'nın gerçek takvimi, fiyatları ve ayarlarıyla hesaplanır.</p>' +
+      '<label for="dene-soru">Müşterinin mesajı</label><textarea id="dene-soru" rows="3" placeholder="Ör. 26-28 Aralık 2 kişi müsait mi, fiyat nedir?"></textarea>' +
+      '<div class="form-satir" style="margin-top:10px"><input type="text" id="dene-isim" placeholder="Müşterinin adı (isteğe bağlı)" style="max-width:260px"><button class="btn ana" type="button" id="dene-gonder">Haiko\'ya sor</button></div></div><div id="dene-sonuc" style="margin-top:14px"></div>';
+    var gecmis = [];
+    $("#dene-gonder").onclick = async function () {
+      var soru = $("#dene-soru").value.trim(); if (!soru) return;
+      var b = this; b.disabled = true; b.textContent = "Haiko düşünüyor…";
+      try {
+        var r = await cagir("bot_dene", { soru: soru, isim: $("#dene-isim").value.trim(), gecmis: gecmis.slice() });
+        gecmis.push({ kim: "musteri", metin: soru }, { kim: "bot", metin: r ? r.cevap : "" });
+        $("#dene-soru").value = "";
+        $("#dene-sonuc").innerHTML = '<div class="kart"><div class="mesajlar" style="max-height:none">' + gecmis.map(function (m) { return '<div class="balon ' + m.kim + '"><small>' + (m.kim === "bot" ? "Haiko" : "Müşteri") + "</small>" + esc(m.metin) + "</div>"; }).join("") + "</div>" +
+          (r && r.araclar && r.araclar.length ? '<h3 style="margin-top:14px">Haiko\'nun baktığı yerler</h3>' + r.araclar.map(function (a) { return '<div class="satir"><span class="etiket">' + esc(a.arac) + '</span><span class="ad alt-yazi" style="margin:0">' + esc(JSON.stringify(a.girdi)) + "</span></div>"; }).join("") : "") +
+          '<div class="form-satir" style="margin-top:12px"><button class="btn" type="button" id="dene-sifirla">Yeni konuşma</button><span class="alt-yazi">Sorunu yazıp devam edersen konuşma sürer.</span></div></div>';
+        $("#dene-sifirla").onclick = function () { gecmis = []; $("#dene-sonuc").innerHTML = ""; };
+      } catch (e) { toast(e.message); }
+      finally { b.disabled = false; b.textContent = "Haiko'ya sor"; }
+    };
+  };
+
+  SAYFA.harcama = async function (ay) {
+    var g = sayfa("Harcama");
+    try {
+      var h = await cagir("harcama", ay ? { ay: ay } : {});
+      var max = Math.max.apply(null, (h.aylar || []).map(function (a) { return a.usd; }).concat([0.0001]));
+      g.innerHTML = '<div class="izgara"><div class="kart"><h3>' + esc(h.ay) + ' toplamı</h3><div class="buyuk">' + usd(h.toplam_usd) + '</div><div class="alt-yazi">≈ ' + para(h.toplam_usd * h.usd_try) + " TL (1 $ = " + h.usd_try + " TL)</div></div>" +
+        '<div class="kart"><h3>Aylar</h3>' + (h.aylar || []).map(function (a) { return '<div class="satir" style="cursor:pointer" data-ay="' + esc(a.ay) + '"><span class="ad">' + esc(a.ay) + '</span><span style="width:45%"><span class="cubuk" style="margin:0;display:block"><i style="width:' + Math.max(2, Math.round(100 * a.usd / max)) + '%"></i></span></span><span class="alt-yazi" style="margin:0;width:70px;text-align:right">' + usd(a.usd) + "</span></div>"; }).join("") + "</div>" +
+        '<div class="kart genis"><h3>' + esc(h.ay) + ' ayrıntısı</h3><table><thead><tr><th>Tesis</th><th>Kaynak</th><th class="sag">Çağrı</th><th class="sag">Dolar</th></tr></thead><tbody>' +
+        (h.kalemler || []).map(function (k) { return "<tr><td>" + esc(k.tesis) + "</td><td>" + esc(k.kaynak) + '</td><td class="sag">' + para(k.cagri) + '</td><td class="sag">' + usd(k.usd) + "</td></tr>"; }).join("") +
+        '</tbody></table><p class="alt-yazi">Kaynaklar: instagram = Instagram botu, web = web sitesi sohbeti, bilge = Haiko danışman, ozet = konuşma özeti, ogren / bilgi_duzenle = kurulum sohbeti.</p></div></div>';
+      g.querySelectorAll("[data-ay]").forEach(function (el) { el.onclick = function () { SAYFA.harcama(el.dataset.ay); }; });
+    } catch (e) { hataGoster(g, e); }
+  };
+
+  SAYFA.yayin = async function () {
+    var g = sayfa("Yayın");
+    try {
+      var s = await cagir("surum");
+      var y = s.yayindaki || {}, ghYok = typeof s.son_isler === "string";
+      var sonraki = (function (v) { var p = String(v || "5.00").split("."); var n = (parseInt(p[1] || "0", 10) + 1); return p[0] + "." + (n < 10 ? "0" + n : n); })(y.surum);
+      g.innerHTML = '<div class="izgara"><div class="kart"><h3>Yayındaki sürüm</h3><div class="buyuk">' + esc(y.surum || "?") + '</div><div class="alt-yazi">Yapı ' + esc(y.build || "?") + "</div>" + (y.notlar ? '<ul style="margin:10px 0 0;padding-left:18px;color:var(--ink2);font-size:14px">' + y.notlar.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("") + "</ul>" : "") + "</div>" +
+        (ghYok ? '<div class="kart genis"><h3>Tek düğmeyle yayın için kurulum gerekiyor</h3><div class="bilgi">Bu bölümün çalışması için iki anahtar eklemen gerekiyor (bir kez). Adımlar haiko deposundaki AGENTS.md dosyasında, "Kontrol Merkezi kurulumu" başlığında.</div></div>' :
+        '<div class="kart"><h3>Yeni sürüm yayınla</h3><label for="y-surum">Sürüm</label><input type="text" id="y-surum" value="' + esc(sonraki) + '"><label for="y-not">Neler yeni (her satır bir madde)</label><textarea id="y-not" rows="4"></textarea><button class="btn ana tam" type="button" id="y-yayinla">Yayınla</button><p class="alt-yazi">GitHub\'daki son kod Windows, Android ve web için paketlenir; uygulamalar açılışta kendini günceller. 10-15 dakika sürer.</p></div>' +
+        '<div class="kart"><h3>Sunucu fonksiyonunu güncelle</h3><p class="alt-yazi" style="margin-top:0">GitHub\'daki son kodu Supabase\'e yükler.</p><div class="form-satir">' + ["instagram", "danisman", "odeme", "bildirim", "merkez"].map(function (f) { return '<button class="btn" type="button" data-fn="' + f + '">' + f + "</button>"; }).join("") + "</div></div>" +
+        '<div class="kart genis"><h3>Son işler</h3>' + (s.son_isler.length ? s.son_isler.map(function (w) {
+          var ok = w.sonuc === "success", sur = w.durum !== "completed";
+          return '<div class="satir"><span class="nokta' + (sur ? " uyari" : ok ? "" : " kotu") + '"></span><span class="ad">' + esc(w.is) + ' <span class="alt-yazi">· ' + esc(w.girdi) + '</span></span><span class="etiket' + (sur ? " uyari" : ok ? " ok" : " kotu") + '">' + (sur ? "sürüyor" : ok ? "başarılı" : esc(w.sonuc || "?")) + '</span><a href="' + esc(w.adres) + '" target="_blank" rel="noopener" class="alt-yazi" style="margin:0">' + zaman(w.baslangic) + "</a></div>";
+        }).join("") : '<div class="bos">Henüz iş yok</div>') + "</div>") + "</div>";
+      if (!ghYok) {
+        $("#y-yayinla").onclick = async function () {
+          var notlar = $("#y-not").value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+          var sv = $("#y-surum").value.trim();
+          if (!notlar.length) { toast("En az bir 'Neler yeni' maddesi yaz"); return; }
+          if (!confirm(sv + " sürümü bütün kullanıcılara yayınlansın mı?")) return;
+          try { await cagir("surum_yayinla", { surum: sv, notlar: notlar }); toast("Yayın başladı, 10-15 dakika sürer"); setTimeout(SAYFA.yayin, 4000); } catch (e) { toast(e.message); }
+        };
+        g.querySelectorAll("[data-fn]").forEach(function (b) {
+          b.onclick = async function () {
+            if (!confirm(b.dataset.fn + " fonksiyonu GitHub'daki son kodla güncellensin mi?")) return;
+            try { await cagir("fonksiyon_yukle", { ad: b.dataset.fn }); toast("Yükleme başladı"); setTimeout(SAYFA.yayin, 4000); } catch (e) { toast(e.message); }
+          };
+        });
+      }
+    } catch (e) { hataGoster(g, e); }
+  };
+
+  SAYFA.ai = async function () {
+    var g = sayfa("Yapay zekâ erişimi");
+    try {
+      var l = await cagir("anahtarlar");
+      g.innerHTML = '<div class="kart" style="margin-bottom:14px"><h3>Nasıl çalışır?</h3><p style="margin:0 0 8px">ChatGPT, Claude, Kimi gibi yapay zekâ araçları bir anahtarla Kontrol Merkezi\'ne bağlanır ve buradaki işlerin aynısını yapabilir: durumu görür, konuşmaları okur, botu dener, bot bilgisini düzenler, kodu okur, sürüm yayınlar. Her işlem "İşlem kaydı"na yazılır.</p>' +
+        '<p class="alt-yazi" style="margin:0"><b>Okuma</b> yetkili anahtar yalnızca bakar ve dener. <b>Tam</b> yetkili anahtar değişiklik de yapabilir (bot ayarları, veritabanı, yayın). Bir araca güvenmiyorsan okuma ver; işin bitince anahtarı kapat.</p></div>' +
+        '<div class="kart" style="margin-bottom:14px"><h3>Yeni anahtar</h3><div class="form-satir"><input type="text" id="a-ad" placeholder="Hangi araç? Ör. ChatGPT" style="max-width:280px"><select id="a-yetki" style="max-width:180px"><option value="okuma">Okuma</option><option value="tam">Tam yetki</option></select><button class="btn ana" type="button" id="a-olustur">Anahtar oluştur</button></div><div id="a-yeni"></div></div>' +
+        '<div class="kart"><h3>Anahtarlar</h3>' + (l.length ? l.map(function (a) {
+          return '<div class="satir"><span class="nokta' + (a.iptal ? " kotu" : "") + '"></span><span class="ad">' + esc(a.ad) + ' <span class="alt-yazi">· ' + zaman(a.created_at) + " oluşturuldu · son kullanım " + zaman(a.son_kullanim) + '</span></span><span class="etiket' + (a.yetki === "tam" ? " or" : "") + '">' + (a.yetki === "tam" ? "tam" : "okuma") + "</span>" + (a.iptal ? '<span class="etiket kotu">kapalı</span>' : '<button class="btn tehlike" type="button" data-iptal="' + esc(a.id) + '">Kapat</button>') + "</div>";
+        }).join("") : '<div class="bos">Henüz anahtar yok</div>') + "</div>";
+      $("#a-olustur").onclick = async function () {
+        var yetki = $("#a-yetki").value;
+        if (yetki === "tam" && !confirm("Tam yetkili anahtar; veritabanını değiştirebilir ve sürüm yayınlayabilir. Oluşturulsun mu?")) return;
+        try {
+          var r = await cagir("anahtar_olustur", { ad: $("#a-ad").value.trim() || "Yapay zekâ", yetki: yetki });
+          $("#a-yeni").innerHTML = '<div class="bilgi" style="margin-top:14px"><b>Bu anahtarı şimdi kopyala; bir daha gösterilmeyecek.</b>' +
+            '<label>Anahtar</label><pre class="kod">' + esc(r.anahtar) + '</pre>' +
+            '<label>Bağlantı adresi (MCP)</label><pre class="kod">' + esc(r.mcp_adresi) + '</pre>' +
+            '<label>Başlık ekleyemeyen araçlar için anahtarlı adres</label><pre class="kod">' + esc(r.mcp_adresi_anahtarli) + '</pre>' +
+            '<p style="margin:8px 0 0;font-size:14px"><b>Claude Code / Codex / Kimi:</b> MCP sunucusu olarak yukarıdaki adresi ekle, "Authorization: Bearer ANAHTAR" başlığıyla.<br><b>ChatGPT ve Claude (uygulama):</b> Ayarlar → Bağlayıcılar → Özel bağlayıcı ekle, adres olarak anahtarlı adresi yapıştır.</p></div>';
+        } catch (e) { toast(e.message); }
+      };
+      g.querySelectorAll("[data-iptal]").forEach(function (b) {
+        b.onclick = async function () { if (!confirm("Bu anahtar kapatılsın mı? Onu kullanan araç bağlanamaz.")) return; try { await cagir("anahtar_iptal", { id: b.dataset.iptal }); toast("Anahtar kapatıldı"); SAYFA.ai(); } catch (e) { toast(e.message); } };
+      });
+    } catch (e) { hataGoster(g, e); }
+  };
+
+  SAYFA.veri = function () {
+    var g = sayfa("Veritabanı");
+    g.innerHTML = '<div class="kart"><p class="alt-yazi" style="margin-top:0">Salt okunur sorgu çalıştırır (en fazla 500 satır). Örnek: <code>select name, plan, plan_until from facilities</code></p><textarea id="v-sorgu" rows="5" style="font-family:ui-monospace,Menlo,monospace"></textarea><div class="form-satir" style="margin-top:10px"><button class="btn ana" type="button" id="v-calistir">Çalıştır</button></div><div id="v-sonuc" style="margin-top:14px;overflow:auto"></div></div>';
+    $("#v-calistir").onclick = async function () {
+      var out = $("#v-sonuc"); out.innerHTML = '<div class="yukleniyor">Çalışıyor…</div>';
+      try {
+        var r = await cagir("veritabani_oku", { sorgu: $("#v-sorgu").value });
+        var s = r.satirlar || [];
+        if (!s.length) { out.innerHTML = '<div class="bos">Sonuç yok</div>'; return; }
+        var k = Object.keys(s[0]);
+        out.innerHTML = '<div class="alt-yazi">' + s.length + ' satır</div><table><thead><tr>' + k.map(function (x) { return "<th>" + esc(x) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+          s.map(function (row) { return "<tr>" + k.map(function (x) { var v = row[x]; return "<td>" + esc(typeof v === "object" && v !== null ? JSON.stringify(v) : v) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>";
+      } catch (e) { out.innerHTML = '<div class="hata">' + esc(e.message) + "</div>"; }
+    };
+  };
+
+  SAYFA.kayit = async function () {
+    var g = sayfa("İşlem kaydı");
+    try {
+      var l = await cagir("islem_kaydi", { adet: 200 });
+      g.innerHTML = '<div class="kart">' + (l.length ? '<table><thead><tr><th>Zaman</th><th>Kim</th><th>İşlem</th><th>Sonuç</th></tr></thead><tbody>' + l.map(function (x) {
+        var hata = String(x.sonuc || "").indexOf("HATA") === 0;
+        return "<tr><td style=\"white-space:nowrap\">" + zaman(x.at) + "</td><td>" + esc(x.kim) + "</td><td>" + esc(x.islem) + '<div class="alt-yazi" style="max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(JSON.stringify(x.girdi)) + "</div></td><td>" + (hata ? '<span class="etiket kotu" title="' + esc(x.sonuc) + '">hata</span>' : '<span class="etiket ok">tamam</span>') + "</td></tr>";
+      }).join("") + "</tbody></table>" : '<div class="bos">Henüz kayıt yok</div>') + "</div>";
+    } catch (e) { hataGoster(g, e); }
+  };
+
+  SAYFA.baglantilar = async function () {
+    var g = sayfa("Bağlantılar");
+    try {
+      var l = await cagir("baglantilar"), gruplar = {};
+      l.forEach(function (x) { (gruplar[x.grup] = gruplar[x.grup] || []).push(x); });
+      g.innerHTML = '<div class="izgara">' + Object.keys(gruplar).map(function (k) {
+        return '<div class="kart"><h3>' + esc(k) + "</h3>" + gruplar[k].map(function (x) { return '<div class="satir"><a class="ad" href="' + esc(x.adres) + '" target="_blank" rel="noopener">' + esc(x.ad) + "</a></div>"; }).join("") + "</div>";
+      }).join("") + "</div>";
+    } catch (e) { hataGoster(g, e); }
+  };
+
+  // ---------------------------------------------------------------- açılış
+  async function basla() {
+    var r = await cagir("araclar");
+    $("#kim").textContent = r && r.kim ? r.kim.ad : "";
+    $("#giris").style.display = "none"; $("#uygulama").style.display = "block";
+    var son = "durum"; try { son = localStorage.getItem("haiko-merkez-sekme") || "durum"; } catch (e) {}
+    git(SAYFA[son] ? son : "durum");
+  }
+  (async function () {
+    var s = (await sb.auth.getSession()).data.session;
+    if (s) { try { await basla(); } catch (e) { $("#giris-hata").textContent = e.message; } }
+  })();
+})();
+</script>
+</body>
+</html>
