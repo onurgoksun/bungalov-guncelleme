@@ -1,20 +1,18 @@
 {
- "build": 162,
- "version": "5.06",
+ "build": 163,
+ "version": "5.07",
  "notes": [
-  "Haftalık takvim ve günlük giriş çıkış listesi yenilendi.",
-  "Haiko ile müsaitlik sorgulayabilir, rezervasyon ve tahsilat işlemlerini başlatabilir, genel sorular sorabilirsiniz.",
-  "Ödeme, iptal, iade ve doluluk hesapları iyileştirildi."
+  "Haiko > Konuşmalar: Instagram, Facebook ve WhatsApp mesajlarına artık uygulamanın içinden cevap yazabilirsiniz. Siz yazınca Haiko o sohbette susar."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_162_windows.pck",
-  "sha256": "00731d35ce48fdeeaaaf5b2f7bf84c9bde8dd3dcd705be5fa7a4ff6a52cc52f1",
-  "size": 7007488
+  "file": "paketler/bungalov_163_windows.pck",
+  "sha256": "0aafba6e8d0867ebc02fbf59006278a5c75fb9d986bd045194f161f127229588",
+  "size": 7008464
  },
  "android": {
-  "file": "paketler/bungalov_162_android.pck",
-  "sha256": "00731d35ce48fdeeaaaf5b2f7bf84c9bde8dd3dcd705be5fa7a4ff6a52cc52f1",
-  "size": 7007488
+  "file": "paketler/bungalov_163_android.pck",
+  "sha256": "0aafba6e8d0867ebc02fbf59006278a5c75fb9d986bd045194f161f127229588",
+  "size": 7008464
  }
 }
