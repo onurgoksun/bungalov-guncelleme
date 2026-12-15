@@ -1,18 +1,20 @@
 {
- "build": 161,
- "version": "5.05",
+ "build": 162,
+ "version": "5.06",
  "notes": [
-  "Yeni: konuşmaları ve aylık gelir-gider raporunu PDF olarak indirme."
+  "Haftalık takvim ve günlük giriş çıkış listesi yenilendi.",
+  "Haiko ile müsaitlik sorgulayabilir, rezervasyon ve tahsilat işlemlerini başlatabilir, genel sorular sorabilirsiniz.",
+  "Ödeme, iptal, iade ve doluluk hesapları iyileştirildi."
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_161_windows.pck",
-  "sha256": "cd00f76c44e820c306687db2a615387129fdca5715ed07c967e180b08b3114d1",
-  "size": 6971296
+  "file": "paketler/bungalov_162_windows.pck",
+  "sha256": "00731d35ce48fdeeaaaf5b2f7bf84c9bde8dd3dcd705be5fa7a4ff6a52cc52f1",
+  "size": 7007488
  },
  "android": {
-  "file": "paketler/bungalov_161_android.pck",
-  "sha256": "cd00f76c44e820c306687db2a615387129fdca5715ed07c967e180b08b3114d1",
-  "size": 6971296
+  "file": "paketler/bungalov_162_android.pck",
+  "sha256": "00731d35ce48fdeeaaaf5b2f7bf84c9bde8dd3dcd705be5fa7a4ff6a52cc52f1",
+  "size": 7007488
  }
 }
