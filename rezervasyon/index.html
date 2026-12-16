@@ -471,7 +471,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
     });
     h += "</div></div>";
     h += '<div class="glg"><span><span class="k" style="background:#d9cfc1"></span>Dolu</span><span><span class="k" style="background:#fff;border:1px solid var(--line2)"></span>Boş</span>' +
-      '<span><span class="k" style="background:var(--dark)"></span>Seçiminiz</span>' + (Object.keys(KAMP).length ? '<span><span class="k" style="background:#dff3e7;border:1px solid #9fd8b4"></span>Kampanyalı gün</span>' : "") + '<span class="gip">' + (S.gwait ? "1 gece seçildi. Daha uzun kalacaksanız aynı satırda çıkış gününe dokunun." : "Giriş gününüzde boş bir kutuya dokunun. Tek dokunuş 1 gece seçer; daha uzun kalacaksanız sonra çıkış gününe dokunun.") + "</span></div>";
+      '<span><span class="k" style="background:var(--dark)"></span>Seçiminiz</span>' + (Object.keys(KAMP).length ? '<span><span class="k" style="background:#dff3e7;border:1px solid #9fd8b4"></span>Kampanyalı gün</span>' : "") + '<span class="gip">' + (S.gwait ? "Şimdi aynı satırda ayrılacağınız güne (çıkış gününe) dokunun." : "Önce giriş gününüze, sonra çıkış gününüze dokunun.") + "</span></div>";
     box.innerHTML = h;
     var sc = box.querySelector(".gsc");
     if (sl !== null) sc.scrollLeft = sl;
@@ -479,9 +479,9 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
   }
   function gPick(ds, id) {
     $("err").textContent = "";
-    // Önce giriş gecesine dokunulur (hemen 1 gece seçilir), sonra istenirse aynı satırda ÇIKIŞ gününe dokunulur
+    // Diğer rezervasyon sitelerindeki gibi: önce giriş gününe, sonra aynı satırda çıkış gününe dokunulur
     if (S.gwait && S.bpref === id && S.ci && ds >= S.ci) {
-      if (ds === S.ci) { S.gwait = false; S.step = 1; draw(); return; }
+      if (ds === S.ci) { $("err").textContent = "Çıkış günü giriş gününden sonra olmalı. Ayrılacağınız güne dokunun."; return; }
       if (diff(S.ci, ds) > 30) { $("err").textContent = "En fazla 30 gece seçilebilir."; return; }
       for (var d = S.ci; d < ds; d = add(d, 1)) if (!isFree(d, id)) { $("err").textContent = "Arada dolu bir gece var. Daha kısa bir aralık ya da başka bungalov seçin."; return; }
       S.co = ds; S.gwait = false;
@@ -490,7 +490,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
       return;
     }
     if (!isFree(ds, id)) { $("err").textContent = "Bu gece o bungalov dolu. Boş bir kutu seçin."; return; }
-    S.ci = ds; S.co = add(ds, 1); S.bpref = id; S.gwait = true;
+    S.ci = ds; S.co = null; S.bpref = id; S.gwait = true;
     S.step = 1; draw();
   }
   var qKey = "", qSeq = 0;
@@ -718,8 +718,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
     if (gb) { drawGantt(); $("prev").disabled = false; $("next").disabled = false; $("prev").setAttribute("aria-label", "Önceki hafta"); $("next").setAttribute("aria-label", "Sonraki hafta"); }
     else { $("prev").setAttribute("aria-label", "Önceki ay"); $("next").setAttribute("aria-label", "Sonraki ay"); }
     drawForm();
-    if (gb && S.gwait) $("calSub").textContent = "1 gece seçildi. Daha uzun kalacaksanız aynı satırda çıkış gününe dokunun.";
-    else if (gb && !(S.ci && S.co)) $("calSub").textContent = "Giriş gününüzde boş bir kutuya dokunun.";
+    if (gb && !(S.ci && S.co)) $("calSub").textContent = S.ci ? "Şimdi aynı satırda çıkış gününe dokunun." : "Önce giriş, sonra çıkış gününe dokunun.";
     postHeight();
   }
 
@@ -782,7 +781,7 @@ body.fiyatli .day .n { width: min(38px, 86%); font-size: 15px; }
     $("clear").disabled = !S.ci;
 
     $("calTitle").textContent = n ? (n + " gece") : "Tarihlerinizi seçin";
-    $("calSub").textContent = n ? (pretty(S.ci) + " – " + pretty(S.co) + (S.gwait && S.vmode === "bg" ? ". Daha uzun kalacaksanız çıkış gününe dokunun." : "")) : (S.ci ? "Şimdi çıkış gününe dokunun." : "Giriş ve çıkış günlerine dokunun.");
+    $("calSub").textContent = n ? (pretty(S.ci) + " – " + pretty(S.co)) : (S.ci ? "Şimdi çıkış gününe dokunun." : "Giriş ve çıkış günlerine dokunun.");
     $("qTitle").textContent = !n ? "Müsaitlik kontrolü" : pending ? "Müsaitlik kontrol ediliyor…" : split ? "Bize sorun, düzenleyelim" : available ? "Tarihleriniz müsait" :
       guestLimit ? "Misafir sayısını kontrol edin" : tooFew ? "Yeterli bungalov yok" : "Müsaitlik teyidi gerekli";
     $("sumline").classList.toggle("hidden", !n);
