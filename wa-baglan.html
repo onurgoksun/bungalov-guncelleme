@@ -78,7 +78,11 @@
         .catch(function () { b1.disabled = false; show("Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.", "err"); });
     }, { config_id: CONFIG_ID, response_type: "code", override_default_response_type: true, extras: extras });
   }
-  b1.addEventListener("click", function () { start(true); });
+  // Mevcut WhatsApp Business numarasını bağlama (coexistence) Meta'nın Tech Provider onayından sonra açılır.
+  // Onaysız uygulamada Meta bu isteği numarayı telefondan koparan normal kuruluma çeviriyor; bu yüzden şimdilik kapalı.
+  var COEX_ACIK = false;
+  if (!COEX_ACIK) { b1.disabled = true; b1.textContent = "Çok yakında"; show("WhatsApp Business uygulamanızdaki numarayı bağlama özelliği Meta onayından sonra açılacak. Numaranız telefonunuzda olduğu gibi çalışmaya devam ediyor.", ""); }
+  b1.addEventListener("click", function () { if (COEX_ACIK) start(true); });
   b2.addEventListener("click", function () { start(false); });
 })();
 </script>
