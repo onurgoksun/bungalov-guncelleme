@@ -1,18 +1,18 @@
 {
- "build": 163,
- "version": "5.07",
+ "build": 164,
+ "version": "5.08",
  "notes": [
-  "Haiko > Konuşmalar: Instagram, Facebook ve WhatsApp mesajlarına artık uygulamanın içinden cevap yazabilirsiniz. Siz yazınca Haiko o sohbette susar."
+  "WhatsApp konuşmaları artık WhatsApp etiketiyle görünüyor"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_163_windows.pck",
-  "sha256": "0aafba6e8d0867ebc02fbf59006278a5c75fb9d986bd045194f161f127229588",
-  "size": 7008464
+  "file": "paketler/bungalov_164_windows.pck",
+  "sha256": "da1f0b62fe630f2c3582777e4c94357a4e0748b85a6785cc66741925ae843c1c",
+  "size": 7008384
  },
  "android": {
-  "file": "paketler/bungalov_163_android.pck",
-  "sha256": "0aafba6e8d0867ebc02fbf59006278a5c75fb9d986bd045194f161f127229588",
-  "size": 7008464
+  "file": "paketler/bungalov_164_android.pck",
+  "sha256": "da1f0b62fe630f2c3582777e4c94357a4e0748b85a6785cc66741925ae843c1c",
+  "size": 7008384
  }
 }
