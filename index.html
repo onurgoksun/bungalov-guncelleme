@@ -139,6 +139,13 @@ p{margin:0}
 @media (max-width:900px){.channels .row{grid-template-columns:1fr 1fr}}
 @media (max-width:520px){.channels .row{grid-template-columns:1fr}}
 
+/* ---------- tanıtım filmi */
+.film{padding:72px 0 0}
+.film .f{margin-bottom:0}
+.film .vid{justify-self:center;width:320px;border-radius:46px;background:var(--frame);padding:9px;box-shadow:0 46px 80px -34px rgba(30,30,60,.5)}
+.film video{display:block;width:100%;height:auto;aspect-ratio:9/16;border-radius:38px;background:#1c1b22;object-fit:cover}
+@media (max-width:860px){.film{padding-top:56px}.film .vid{width:min(300px,82vw)}}
+
 /* ---------- özellikler: ekran görüntüsüyle yan yana */
 .feat{padding:84px 0 0}
 .f{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;margin-bottom:84px}
@@ -343,6 +350,21 @@ footer .sp{flex:1}
     <div class="ch"><span class="ico"><span></span></span><div><b>Web siteniz</b><small>Sitenize eklenen sohbet penceresi</small></div></div>
     <div class="ch"><img src="assets/logo_whatsapp.svg" alt=""><div><b>WhatsApp <span class="soon">yakında</span></b><small>İşletme numaranıza gelen mesajlar</small></div></div>
     <div class="ch"><img src="assets/logo_messenger.svg" alt=""><div><b>Messenger <span class="soon">yakında</span></b><small>Facebook sayfanıza gelen mesajlar</small></div></div>
+  </div>
+</div></section>
+
+<section class="film" id="film"><div class="w">
+  <div class="f">
+    <div class="txt">
+      <h2>Siz uyurken Haiko çalışır.</h2>
+      <p>Gece gelen mesajlar sabaha kalmaz. Haiko müşterilerinize cevap verir, takviminize bakıp boş günleri söyler, fiyatı anında hesaplar. Otuz saniyede nasıl çalıştığını izleyin.</p>
+      <ul>
+        <li>Müsaitliği takviminizden, fiyatı fiyat listenizden okur</li>
+        <li>Rezervasyon için müşteriyi WhatsApp'ınıza yönlendirir</li>
+        <li>Telefonda, tablette ve bilgisayarda aynı uygulama</li>
+      </ul>
+    </div>
+    <div class="vid"><video controls playsinline preload="none" poster="assets/haiko-tanitim-kapak.jpg" width="720" height="1280" aria-label="Haiko tanıtım filmi, 30 saniye"><source src="assets/haiko-tanitim-30sn.mp4" type="video/mp4"></video></div>
   </div>
 </div></section>
 
