@@ -1,18 +1,18 @@
 {
- "build": 165,
- "version": "5.09",
+ "build": 166,
+ "version": "5.10",
  "notes": [
-  "Sol menüye Çıkış düğmesi eklendi; menü küçük ekranlara sığıyor"
+  "Fiyatlar: hafta sonu tek gece fiyatı ayrı girilebiliyor"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_165_windows.pck",
-  "sha256": "88f11db0cf8b9f147b3f5467d3294cadbda1b69277e713f54f8c6392d8abd719",
-  "size": 7010912
+  "file": "paketler/bungalov_166_windows.pck",
+  "sha256": "04fe5fbe4d30cd959665f071c368777a9fbe3f7446de599172bf7d8c28d1dd95",
+  "size": 7011520
  },
  "android": {
-  "file": "paketler/bungalov_165_android.pck",
-  "sha256": "88f11db0cf8b9f147b3f5467d3294cadbda1b69277e713f54f8c6392d8abd719",
-  "size": 7010912
+  "file": "paketler/bungalov_166_android.pck",
+  "sha256": "04fe5fbe4d30cd959665f071c368777a9fbe3f7446de599172bf7d8c28d1dd95",
+  "size": 7011520
  }
 }
