@@ -1,18 +1,18 @@
 {
- "build": 166,
- "version": "5.10",
+ "build": 167,
+ "version": "5.11",
  "notes": [
-  "Fiyatlar: hafta sonu tek gece fiyatı ayrı girilebiliyor"
+  "Fiyatlar: özel günlerde hafta içi 2 gece ve üzeri indirimi"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_166_windows.pck",
-  "sha256": "04fe5fbe4d30cd959665f071c368777a9fbe3f7446de599172bf7d8c28d1dd95",
-  "size": 7011520
+  "file": "paketler/bungalov_167_windows.pck",
+  "sha256": "133a86f726a78377becba159867871c614d14a4ef11a4b677fd4d5445ac0ff82",
+  "size": 7011456
  },
  "android": {
-  "file": "paketler/bungalov_166_android.pck",
-  "sha256": "04fe5fbe4d30cd959665f071c368777a9fbe3f7446de599172bf7d8c28d1dd95",
-  "size": 7011520
+  "file": "paketler/bungalov_167_android.pck",
+  "sha256": "133a86f726a78377becba159867871c614d14a4ef11a4b677fd4d5445ac0ff82",
+  "size": 7011456
  }
 }
