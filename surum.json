@@ -1,18 +1,18 @@
 {
- "build": 167,
- "version": "5.11",
+ "build": 168,
+ "version": "5.12",
  "notes": [
-  "Fiyatlar: özel günlerde hafta içi 2 gece ve üzeri indirimi"
+  "Haiko artık tek paket"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_167_windows.pck",
-  "sha256": "133a86f726a78377becba159867871c614d14a4ef11a4b677fd4d5445ac0ff82",
-  "size": 7011456
+  "file": "paketler/bungalov_168_windows.pck",
+  "sha256": "b8b3e9c2281d26fec1d4c3405a082cb7e37aadbb26129e79421c63be835e8c7c",
+  "size": 7011232
  },
  "android": {
-  "file": "paketler/bungalov_167_android.pck",
-  "sha256": "133a86f726a78377becba159867871c614d14a4ef11a4b677fd4d5445ac0ff82",
-  "size": 7011456
+  "file": "paketler/bungalov_168_android.pck",
+  "sha256": "b8b3e9c2281d26fec1d4c3405a082cb7e37aadbb26129e79421c63be835e8c7c",
+  "size": 7011232
  }
 }
