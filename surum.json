@@ -1,19 +1,20 @@
 {
- "build": 169,
- "version": "5.13",
+ "build": 170,
+ "version": "5.14",
  "notes": [
-  "Bungalovlar her ekranda sırayla: 1, 2, 3, 4, 5",
-  "Online ödeme ayarları kaydedilince sabit kapora tutarı artık korunuyor"
+  "Airbnb ve Booking takvim bağlantıları Ayarlar sayfasında öne alındı",
+  "Takvim bağlamak için adım adım rehber",
+  "Yeni tesis kurulumunda takvim bağlama adımı"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_169_windows.pck",
-  "sha256": "b7234cb247ce7b7f64d31093fc98217af86cbbe042be184eab2ff15fbbb98cec",
-  "size": 7011888
+  "file": "paketler/bungalov_170_windows.pck",
+  "sha256": "ee6f403ecd32ae34eb00867f561f58760931438faae5e2a77ddccaea2e09f7fd",
+  "size": 7008640
  },
  "android": {
-  "file": "paketler/bungalov_169_android.pck",
-  "sha256": "b7234cb247ce7b7f64d31093fc98217af86cbbe042be184eab2ff15fbbb98cec",
-  "size": 7011888
+  "file": "paketler/bungalov_170_android.pck",
+  "sha256": "ee6f403ecd32ae34eb00867f561f58760931438faae5e2a77ddccaea2e09f7fd",
+  "size": 7008640
  }
 }
