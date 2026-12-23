@@ -1,18 +1,19 @@
 {
- "build": 168,
- "version": "5.12",
+ "build": 169,
+ "version": "5.13",
  "notes": [
-  "Haiko artık tek paket"
+  "Bungalovlar her ekranda sırayla: 1, 2, 3, 4, 5",
+  "Online ödeme ayarları kaydedilince sabit kapora tutarı artık korunuyor"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_168_windows.pck",
-  "sha256": "b8b3e9c2281d26fec1d4c3405a082cb7e37aadbb26129e79421c63be835e8c7c",
-  "size": 7011232
+  "file": "paketler/bungalov_169_windows.pck",
+  "sha256": "b7234cb247ce7b7f64d31093fc98217af86cbbe042be184eab2ff15fbbb98cec",
+  "size": 7011888
  },
  "android": {
-  "file": "paketler/bungalov_168_android.pck",
-  "sha256": "b8b3e9c2281d26fec1d4c3405a082cb7e37aadbb26129e79421c63be835e8c7c",
-  "size": 7011232
+  "file": "paketler/bungalov_169_android.pck",
+  "sha256": "b7234cb247ce7b7f64d31093fc98217af86cbbe042be184eab2ff15fbbb98cec",
+  "size": 7011888
  }
 }
