@@ -173,6 +173,37 @@ body {
 	r.addEventListener('click', function(e){ if (e.target === r) kapat(); });
 })();
 		</script>
+		<!-- iPhone'da ana ekrandan açılınca klavye kapandıktan sonra iOS pencere boyunu üst çentik kadar eksik bildiriyor,
+		     uygulama küçülüp altta boş şerit kalıyordu. Aynı genişlikte görülen en büyük boy esas alınır. -->
+		<script>
+(function(){
+	if (!/iPhone|iPod/.test(navigator.userAgent)) return;
+	if (!(navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches))) return;
+	var d = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+	if (!d || !d.get) return;
+	var gercek = function(){ return d.get.call(window); };
+	var enBuyuk = {};
+	try { enBuyuk = JSON.parse(sessionStorage.getItem('hkBoy') || '{}') || {}; } catch (e) {}
+	function boy(){
+		var h = gercek(), w = window.innerWidth, m = enBuyuk[w] || 0;
+		if (h > m) { enBuyuk[w] = m = h; try { sessionStorage.setItem('hkBoy', JSON.stringify(enBuyuk)); } catch (e) {} }
+		return (m - h > 0 && m - h <= 120) ? m : h;  // yalnızca çentik kadar küçük farklar düzeltilir
+	}
+	try { Object.defineProperty(window, 'innerHeight', {configurable: true, get: boy}); } catch (e) { return; }
+	function yerlestir(){
+		var h = boy() + 'px', k = document.documentElement.style, b = document.body.style;
+		if (k.height !== h) { k.height = h; k.bottom = 'auto'; b.height = h; b.bottom = 'auto'; }
+		var a = document.activeElement;
+		if (!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0);
+	}
+	function sonra(){ [0, 100, 350, 800].forEach(function(t){ setTimeout(yerlestir, t); }); }
+	yerlestir();
+	window.addEventListener('resize', sonra);
+	document.addEventListener('focusout', sonra);
+	document.addEventListener('visibilitychange', sonra);
+	if (window.visualViewport) window.visualViewport.addEventListener('resize', sonra);
+})();
+		</script>
 		<script src="index.js"></script>
 		<script>
 const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.wasm":43699190,"index.pck":7008640,"index_170.pck":7008640},"focusCanvas":true,"gdextensionLibs":[],"mainPack":"index_170.pck"};
