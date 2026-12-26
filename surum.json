@@ -1,20 +1,21 @@
 {
- "build": 170,
- "version": "5.14",
+ "build": 171,
+ "version": "5.15",
  "notes": [
-  "Airbnb ve Booking takvim bağlantıları Ayarlar sayfasında öne alındı",
-  "Takvim bağlamak için adım adım rehber",
-  "Yeni tesis kurulumunda takvim bağlama adımı"
+  "Telefonda takvim parmağınızı birebir izliyor, bırakınca süzülüp en yakın günde duruyor",
+  "Muhasebe'de Fiyatlar'a geçince sekmeler yerinde kalıyor",
+  "Yeni rezervasyonda ad, telefon ve not için yapıştırma düğmeleri",
+  "iPhone'da ekranın altında kalan boş şerit düzeltildi"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_170_windows.pck",
-  "sha256": "ee6f403ecd32ae34eb00867f561f58760931438faae5e2a77ddccaea2e09f7fd",
-  "size": 7008640
+  "file": "paketler/bungalov_171_windows.pck",
+  "sha256": "3caa5e031847f334e4995f538f6d906ab2f32e7d068dbc0b90bfc457dd408c91",
+  "size": 7018208
  },
  "android": {
-  "file": "paketler/bungalov_170_android.pck",
-  "sha256": "ee6f403ecd32ae34eb00867f561f58760931438faae5e2a77ddccaea2e09f7fd",
-  "size": 7008640
+  "file": "paketler/bungalov_171_android.pck",
+  "sha256": "3caa5e031847f334e4995f538f6d906ab2f32e7d068dbc0b90bfc457dd408c91",
+  "size": 7018208
  }
 }
