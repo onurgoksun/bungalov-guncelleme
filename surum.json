@@ -1,21 +1,22 @@
 {
- "build": 171,
- "version": "5.15",
+ "build": 172,
+ "version": "5.16",
  "notes": [
-  "Telefonda takvim parmağınızı birebir izliyor, bırakınca süzülüp en yakın günde duruyor",
-  "Muhasebe'de Fiyatlar'a geçince sekmeler yerinde kalıyor",
-  "Yeni rezervasyonda ad, telefon ve not için yapıştırma düğmeleri",
-  "iPhone'da ekranın altında kalan boş şerit düzeltildi"
+  "Telefon arayüzü baştan tasarlandı: yüzen cam menü, sade ve büyük başlıklar",
+  "Yeni Bugün sekmesi: evlerin durumu, gelenler, gidenler ve yapılacaklar tek ekranda",
+  "Takvim: Çizelge ve Ay, seçtiğiniz günün evleri hemen altında",
+  "Yeni rezervasyon üç adımda: Ne zaman, Hangi ev, Kim geliyor",
+  "Misafirler, Fiyatlar ve Ayarlar artık Menü sekmesinde"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_171_windows.pck",
-  "sha256": "3caa5e031847f334e4995f538f6d906ab2f32e7d068dbc0b90bfc457dd408c91",
-  "size": 7018208
+  "file": "paketler/bungalov_172_windows.pck",
+  "sha256": "7487cba0baac45a3d02a6510cad44060cf5ba129dfd54559f93a7e78afff89ed",
+  "size": 7087168
  },
  "android": {
-  "file": "paketler/bungalov_171_android.pck",
-  "sha256": "3caa5e031847f334e4995f538f6d906ab2f32e7d068dbc0b90bfc457dd408c91",
-  "size": 7018208
+  "file": "paketler/bungalov_172_android.pck",
+  "sha256": "7487cba0baac45a3d02a6510cad44060cf5ba129dfd54559f93a7e78afff89ed",
+  "size": 7087168
  }
 }
