@@ -1,20 +1,20 @@
 {
- "build": 176,
- "version": "5.20",
+ "build": 177,
+ "version": "5.21",
  "notes": [
-  "Mesajlar: Son konuşmalar ve Sizi bekleyenler artık ayrı iki sekme",
-  "İsim ve mesajlardaki emojiler görünüyor",
-  "Uzun konuşma listeleri parça parça açılıyor"
+  "Mesaj yazarken yazı kutusu klavyenin üstünde kalır",
+  "Konuşma penceresi yenilendi: geniş baloncuklar, uzadıkça büyüyen yazı kutusu, en son mesajdan açılır",
+  "Gönderdikten sonra eski metin kutuya geri gelmez"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_176_windows.pck",
-  "sha256": "122f087ece42daa4a1e47d98f0639f01b90ae2dce962a48e9ca0ea414a0d3d99",
-  "size": 7777920
+  "file": "paketler/bungalov_177_windows.pck",
+  "sha256": "aa42f42bfece828dbf3fde7e1ccdd75ce14692f756e3de347bdb98ced68221fd",
+  "size": 7784416
  },
  "android": {
-  "file": "paketler/bungalov_176_android.pck",
-  "sha256": "122f087ece42daa4a1e47d98f0639f01b90ae2dce962a48e9ca0ea414a0d3d99",
-  "size": 7777920
+  "file": "paketler/bungalov_177_android.pck",
+  "sha256": "aa42f42bfece828dbf3fde7e1ccdd75ce14692f756e3de347bdb98ced68221fd",
+  "size": 7784416
  }
 }
