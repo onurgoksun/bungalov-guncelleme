@@ -2,7 +2,6 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<title>Haiko</title>
 		<style>
 html, body, #canvas {
@@ -173,32 +172,34 @@ body {
 	r.addEventListener('click', function(e){ if (e.target === r) kapat(); });
 })();
 		</script>
-		<!-- iPhone'da ana ekrandan açılınca klavye kapandıktan sonra iOS pencere boyunu üst çentik kadar eksik bildiriyor,
-		     uygulama küçülüp altta boş şerit kalıyordu. Aynı genişlikte görülen en büyük boy esas alınır. -->
+		<!-- iPhone'da ana ekrandan açılınca iOS pencere boyunu üst çentik kadar eksik bildiriyor (912 yerine 844),
+		     altta boş şerit kalıyordu. Ekranın gerçek boyu esas alınır; belge de o boya uzatılır ki alt kısım çizilsin. -->
 		<script>
 (function(){
 	if (!/iPhone|iPod/.test(navigator.userAgent)) return;
 	if (!(navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches))) return;
 	var d = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
 	if (!d || !d.get) return;
-	var gercek = function(){ return d.get.call(window); };
-	var enBuyuk = {};
-	try { enBuyuk = JSON.parse(sessionStorage.getItem('hkBoy') || '{}') || {}; } catch (e) {}
 	function boy(){
-		var h = gercek(), w = window.innerWidth, m = enBuyuk[w] || 0;
-		if (h > m) { enBuyuk[w] = m = h; try { sessionStorage.setItem('hkBoy', JSON.stringify(enBuyuk)); } catch (e) {} }
-		return (m - h > 0 && m - h <= 120) ? m : h;  // yalnızca çentik kadar küçük farklar düzeltilir
+		var h = d.get.call(window), dik = window.innerWidth < h;
+		var tam = dik ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+		return (tam - h > 0 && tam - h <= 120) ? tam : h;  // daha büyük fark klavyedir
 	}
 	try { Object.defineProperty(window, 'innerHeight', {configurable: true, get: boy}); } catch (e) { return; }
+	var st = document.createElement('style');
+	st.textContent = 'html,body{position:static!important;overflow:visible!important}#canvas{position:absolute!important;bottom:auto!important}';
+	document.head.appendChild(st);
 	function yerlestir(){
 		var h = boy() + 'px', k = document.documentElement.style, b = document.body.style;
-		if (k.height !== h) { k.height = h; k.bottom = 'auto'; b.height = h; b.bottom = 'auto'; }
+		if (k.height !== h) { k.height = h; b.height = h; }
 		var a = document.activeElement;
 		if (!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0);
 	}
 	function sonra(){ [0, 100, 350, 800].forEach(function(t){ setTimeout(yerlestir, t); }); }
 	yerlestir();
 	window.addEventListener('resize', sonra);
+	window.addEventListener('scroll', sonra);
+	window.addEventListener('orientationchange', sonra);
 	document.addEventListener('focusout', sonra);
 	document.addEventListener('visibilitychange', sonra);
 	if (window.visualViewport) window.visualViewport.addEventListener('resize', sonra);
