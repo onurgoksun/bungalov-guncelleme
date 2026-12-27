@@ -1,20 +1,20 @@
 {
- "build": 177,
- "version": "5.21",
+ "build": 178,
+ "version": "5.22",
  "notes": [
-  "Mesaj yazarken yazı kutusu klavyenin üstünde kalır",
-  "Konuşma penceresi yenilendi: geniş baloncuklar, uzadıkça büyüyen yazı kutusu, en son mesajdan açılır",
-  "Gönderdikten sonra eski metin kutuya geri gelmez"
+  "Mesaj yazarken dokununca klavye ve sohbet artık inip kalkmıyor",
+  "Metnin ortasına dokununca imleç oraya gider",
+  "Bir mesaja uzun basınca metni kopyalanır"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_177_windows.pck",
-  "sha256": "aa42f42bfece828dbf3fde7e1ccdd75ce14692f756e3de347bdb98ced68221fd",
-  "size": 7784416
+  "file": "paketler/bungalov_178_windows.pck",
+  "sha256": "b374fb880cd306fedb61f4a68b19b6e1d0b34b9d5601cfe4ddef4cd94ccf752f",
+  "size": 7787712
  },
  "android": {
-  "file": "paketler/bungalov_177_android.pck",
-  "sha256": "aa42f42bfece828dbf3fde7e1ccdd75ce14692f756e3de347bdb98ced68221fd",
-  "size": 7784416
+  "file": "paketler/bungalov_178_android.pck",
+  "sha256": "b374fb880cd306fedb61f4a68b19b6e1d0b34b9d5601cfe4ddef4cd94ccf752f",
+  "size": 7787712
  }
 }
