@@ -1,19 +1,20 @@
 {
- "build": 174,
- "version": "5.18",
+ "build": 175,
+ "version": "5.19",
  "notes": [
-  "Telefonda kaydırma daha akıcı: içerik parmağı ince adımlarla izliyor, uçlarda esneyip geri geliyor",
-  "Menü > Güncellemeler satırında ekranın yenileme hızı görünüyor"
+  "Alttan açılan pencereler artık parmakla çekiliyor: yukarı uzar, aşağı çekince kapanır",
+  "Telefonda yazılar büyüdü, pencereler ekrana sığmak için küçülmüyor",
+  "Airbnb hatırlatması sadeleşti, giriş ekranının üstüne çıkmıyor"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_174_windows.pck",
-  "sha256": "8eb1f31c5afcbd3e5c399298c63f259dfd523321371bc8089d74f93aa622211f",
-  "size": 7091360
+  "file": "paketler/bungalov_175_windows.pck",
+  "sha256": "9d39abfb5dce5a43cbd5e8171f175a157dec8aed5dda16ac89f26c5e0f4344bd",
+  "size": 7098624
  },
  "android": {
-  "file": "paketler/bungalov_174_android.pck",
-  "sha256": "8eb1f31c5afcbd3e5c399298c63f259dfd523321371bc8089d74f93aa622211f",
-  "size": 7091360
+  "file": "paketler/bungalov_175_android.pck",
+  "sha256": "9d39abfb5dce5a43cbd5e8171f175a157dec8aed5dda16ac89f26c5e0f4344bd",
+  "size": 7098624
  }
 }
