@@ -1,20 +1,20 @@
 {
- "build": 178,
- "version": "5.22",
+ "build": 179,
+ "version": "5.23",
  "notes": [
-  "Mesaj yazarken dokununca klavye ve sohbet artık inip kalkmıyor",
-  "Metnin ortasına dokununca imleç oraya gider",
-  "Bir mesaja uzun basınca metni kopyalanır"
+  "Yazı kutularında artık telefonun kendi imleci, büyüteci ve Seç / Yapıştır menüsü var",
+  "Otomatik düzeltme ve sesle yazma çalışır",
+  "Giriş ekranında şifre kutusu klavyenin üstünde kalır"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_178_windows.pck",
-  "sha256": "b374fb880cd306fedb61f4a68b19b6e1d0b34b9d5601cfe4ddef4cd94ccf752f",
-  "size": 7787712
+  "file": "paketler/bungalov_179_windows.pck",
+  "sha256": "3536168a9f102cdbba64ea2593132f3b1d22dc8b95767c07d45e9e8aaee864f8",
+  "size": 7794144
  },
  "android": {
-  "file": "paketler/bungalov_178_android.pck",
-  "sha256": "b374fb880cd306fedb61f4a68b19b6e1d0b34b9d5601cfe4ddef4cd94ccf752f",
-  "size": 7787712
+  "file": "paketler/bungalov_179_android.pck",
+  "sha256": "3536168a9f102cdbba64ea2593132f3b1d22dc8b95767c07d45e9e8aaee864f8",
+  "size": 7794144
  }
 }
