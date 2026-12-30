@@ -1,18 +1,18 @@
 {
- "build": 181,
- "version": "5.25",
+ "build": 182,
+ "version": "5.26",
  "notes": [
-  "Küçük iyileştirmeler"
+  "Mesajlar sayfasında Yenile düğmesi artık takılmıyor"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_181_windows.pck",
-  "sha256": "9ab8325cb9d18da99e1f0c6b73e32247e8c36c9978cd4278cbf0c1867f1e0e04",
-  "size": 7807984
+  "file": "paketler/bungalov_182_windows.pck",
+  "sha256": "790423570df7f677848f54f870d1ed2a2d8af57fb5bfd1e76f545ef44e57ceeb",
+  "size": 7808624
  },
  "android": {
-  "file": "paketler/bungalov_181_android.pck",
-  "sha256": "9ab8325cb9d18da99e1f0c6b73e32247e8c36c9978cd4278cbf0c1867f1e0e04",
-  "size": 7807984
+  "file": "paketler/bungalov_182_android.pck",
+  "sha256": "790423570df7f677848f54f870d1ed2a2d8af57fb5bfd1e76f545ef44e57ceeb",
+  "size": 7808624
  }
 }
