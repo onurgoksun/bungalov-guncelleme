@@ -1,18 +1,18 @@
 {
- "build": 180,
- "version": "5.24",
+ "build": 181,
+ "version": "5.25",
  "notes": [
-  "Küçük iyileştirmeler ve İngilizce görünüm hazırlığı"
+  "Küçük iyileştirmeler"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_180_windows.pck",
-  "sha256": "c4476e54ce9b382eb69b6b41cd08f39b15683a0b4fe42964b43021ed7b16aa7f",
-  "size": 7807424
+  "file": "paketler/bungalov_181_windows.pck",
+  "sha256": "9ab8325cb9d18da99e1f0c6b73e32247e8c36c9978cd4278cbf0c1867f1e0e04",
+  "size": 7807984
  },
  "android": {
-  "file": "paketler/bungalov_180_android.pck",
-  "sha256": "c4476e54ce9b382eb69b6b41cd08f39b15683a0b4fe42964b43021ed7b16aa7f",
-  "size": 7807424
+  "file": "paketler/bungalov_181_android.pck",
+  "sha256": "9ab8325cb9d18da99e1f0c6b73e32247e8c36c9978cd4278cbf0c1867f1e0e04",
+  "size": 7807984
  }
 }
