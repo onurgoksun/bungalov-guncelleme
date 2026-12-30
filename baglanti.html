@@ -32,6 +32,15 @@
   document.getElementById("i").textContent = ok ? "✓" : "!";
   document.getElementById("t").textContent = q.get("t") || (ok ? "Bağlandı" : "Bağlanamadı");
   document.getElementById("m").textContent = q.get("m") || "";
+  // İngilizce görünüm (haikoapp.com/app/?lang=en) açıksa sonuç da İngilizce yazılır
+  try { if (localStorage.getItem("haiko_dil") === "en") {
+    document.documentElement.lang = "en";
+    var ad = (q.get("m") || "").match(/^@(\S+) hesabı/), ig = "Instagram", h = document.getElementById("t"), p = document.getElementById("m");
+    if (ok) { h.textContent = h.textContent.indexOf("Facebook") === 0 ? "Facebook connected" : h.textContent.indexOf("WhatsApp") === 0 ? "WhatsApp connected" : ig + " connected";
+      p.textContent = ad ? "@" + ad[1] + " is now connected to your Haiko assistant. You can go back to the app." : "The account is now connected to your Haiko assistant."; }
+    else { h.textContent = "Not connected"; p.textContent = "The connection was not completed. Go back to Haiko and press Connect again."; }
+    document.querySelector("small").textContent = "You can close this window and return to the app.";
+  } } catch (e) {}
   document.title = document.getElementById("t").textContent;
 </script>
 </body>
