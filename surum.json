@@ -1,18 +1,18 @@
 {
- "build": 182,
- "version": "5.26",
+ "build": 183,
+ "version": "5.27",
  "notes": [
-  "Mesajlar sayfasında Yenile düğmesi artık takılmıyor"
+  "Rezervasyona kahvaltı eklenebiliyor: kişi sayısı ve ücret toplama kendiliğinden eklenir|Takvimde her misafirin kahvaltı isteyip istemediği yeşil tik ya da kırmızı çarpıyla görünür"
  ],
  "min_launcher": 1,
  "windows": {
-  "file": "paketler/bungalov_182_windows.pck",
-  "sha256": "790423570df7f677848f54f870d1ed2a2d8af57fb5bfd1e76f545ef44e57ceeb",
-  "size": 7808624
+  "file": "paketler/bungalov_183_windows.pck",
+  "sha256": "ef474d348bf6d182d7631ea0d6ffe5e18ad3dd62c0ac1180228597ad94810e9a",
+  "size": 7819296
  },
  "android": {
-  "file": "paketler/bungalov_182_android.pck",
-  "sha256": "790423570df7f677848f54f870d1ed2a2d8af57fb5bfd1e76f545ef44e57ceeb",
-  "size": 7808624
+  "file": "paketler/bungalov_183_android.pck",
+  "sha256": "ef474d348bf6d182d7631ea0d6ffe5e18ad3dd62c0ac1180228597ad94810e9a",
+  "size": 7819296
  }
 }
