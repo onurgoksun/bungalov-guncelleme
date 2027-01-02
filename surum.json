@@ -2,7 +2,8 @@
  "build": 183,
  "version": "5.27",
  "notes": [
-  "Rezervasyona kahvaltı eklenebiliyor: kişi sayısı ve ücret toplama kendiliğinden eklenir|Takvimde her misafirin kahvaltı isteyip istemediği yeşil tik ya da kırmızı çarpıyla görünür"
+  "Rezervasyona kahvaltı eklenebiliyor: kişi sayısı ve ücret toplama kendiliğinden eklenir",
+  "Takvimde her misafirin kahvaltı isteyip istemediği yeşil tik ya da kırmızı çarpıyla görünür"
  ],
  "min_launcher": 1,
  "windows": {
